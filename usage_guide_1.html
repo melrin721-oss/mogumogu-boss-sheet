@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>もぐもぐ団 ボス管理シート 使い方ガイド</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #020617;
+      color: #f8fafc;
+      scroll-behavior: smooth;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- ヘッダー -->
+  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/90">
+    <div class="max-w-4xl mx-auto px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
+          <i data-lucide="book-open" class="w-5 h-5 text-slate-950"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+            もぐもぐ団 ボス管理シート
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">使い方ガイド</span>
+          </h1>
+          <p class="text-[11px] text-slate-400">ギルドの週ボス・月ボス討伐状況やPT編成をリアルタイムで共有</p>
+        </div>
+      </div>
+      <nav class="flex items-center gap-1.5 text-xs overflow-x-auto pb-0.5">
+        <a href="#step1" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-amber-500/50 text-slate-200 font-semibold whitespace-nowrap transition">1. ユーザ・キャラ登録</a>
+        <a href="#step2" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-amber-500/50 text-slate-200 font-semibold whitespace-nowrap transition">2. ギルドPT</a>
+        <a href="#step3" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-amber-500/50 text-slate-200 font-semibold whitespace-nowrap transition">3. リセット・結晶代</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 py-6 sm:py-8 space-y-10">
+
+    <!-- ==================== STEP 1 ==================== -->
+    <section id="step1" class="space-y-5 scroll-mt-24">
+      <div class="flex items-center gap-3">
+        <span class="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-sm flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20">1</span>
+        <div>
+          <h2 class="text-xl font-extrabold text-white">まずは「ユーザ・キャラ登録」から！</h2>
+          <p class="text-xs text-slate-400 mt-0.5">最初に上部タブの「ユーザ・キャラ管理」を開き、自分の情報を登録しましょう。</p>
+        </div>
+      </div>
+
+      <!-- 1-1 シート取込（既存シートがある方） -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <h3 class="text-sm sm:text-base font-bold text-emerald-300 flex items-center gap-2">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          ① スプレッドシートから一括取込（既存シートがある方）
+        </h3>
+        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          既存のスプレッドシートを使っている場合は、左側の <strong class="text-emerald-300">「シート取込」</strong> ボタンから登録するのが一番簡単です。<br>
+          シート全体を選択（<strong class="text-white">Ctrl+A</strong>）してコピー（<strong class="text-white">Ctrl+C</strong>）し、貼り付けるだけで、<strong>ユーザ作成とキャラ・職業・戦闘力・行くボス（人数）の登録が一括で完了</strong>します。
+        </p>
+
+        <!-- 図解：サイドバーイメージ -->
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 max-w-md">
+          <div class="text-[10px] text-slate-500 mb-2 font-semibold uppercase tracking-wider">画面イメージ（左サイドバー）</div>
+          <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
+            <span class="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+              <i data-lucide="users" class="w-3.5 h-3.5 text-amber-400"></i>
+              ギルドメンバー
+            </span>
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold text-[11px] inline-flex items-center gap-1 ring-2 ring-emerald-400/50">
+                <i data-lucide="file-spreadsheet" class="w-3 h-3"></i> シート取込
+              </span>
+              <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-[11px] inline-flex items-center gap-1">
+                <i data-lucide="user-plus" class="w-3 h-3"></i> ユーザ作成
+              </span>
+            </div>
+          </div>
+          <div class="mt-2.5 space-y-1.5">
+            <div class="px-2.5 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-bold text-white">もぐもぐ</div>
+                <div class="text-[10px] text-slate-400">3キャラ / 週24体</div>
+              </div>
+              <div class="text-[11px] font-mono font-bold text-amber-300">12.5億</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1-2 手動でユーザ＆キャラ登録 -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <h3 class="text-sm sm:text-base font-bold text-amber-300 flex items-center gap-2">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
+          ② 手動でユーザ・キャラを登録する（新規の方）
+        </h3>
+        <ol class="text-xs sm:text-sm text-slate-300 space-y-2.5 list-decimal list-inside">
+          <li>
+            左側の <strong class="text-amber-300">「ユーザ作成」</strong> から自分の名前を登録します（※連絡が取りやすいよう、<strong>Discordの表示名</strong>と揃えてください）。
+          </li>
+          <li>
+            自分のユーザ画面を開き、右上の <strong class="text-amber-300">「＋ キャラ追加」</strong> ボタンを押してキャラクターを登録します。
+            <div class="mt-2 ml-4 p-3 rounded-xl bg-slate-950/90 border border-slate-800 space-y-1.5 text-xs">
+              <div class="font-bold text-slate-200 mb-1">キャラ追加で入力できる項目</div>
+              <div>・<strong class="text-white">キャラ名（必須）</strong>：ゲーム内のキャラクター名</div>
+              <div>・<strong class="text-white">サーバ（必須）</strong>：<span class="text-slate-200">本鯖</span> または <span class="text-cyan-300">チャレ鯖</span> を選択（チャレ鯖を選ぶとシーズンボスも設定できます）</div>
+              <div>・<strong class="text-slate-300">職業・レベル・換算値・戦闘力（任意）</strong>：入力しておくとPT募集やメンバー間の目安になります（後から編集も可能）</div>
+            </div>
+          </li>
+          <li>
+            作成されたキャラカードの <strong class="text-indigo-300">「ボス設定」</strong> ボタンを押し、行くボスと人数（<strong class="text-white">1人〜6人</strong>）を設定します。
+            <span class="block text-[11px] text-slate-400 ml-4 mt-1">※ 週ボスは1キャラ最大12体までです。同じボスの別難易度を選ぶと自動で切り替わります。</span>
+          </li>
+        </ol>
+      </div>
+
+      <!-- 1-3 討伐チェックとソロ一括 -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <h3 class="text-sm sm:text-base font-bold text-amber-300 flex items-center gap-2">
+          <i data-lucide="check-square" class="w-4 h-4"></i>
+          ③ 討伐チェック＆「ソロ一括」の使い方
+        </h3>
+        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          ボスをクリックすると <span class="text-emerald-400 font-bold">討伐済み（緑色）</span> に切り替わります。<br>
+          右上の <strong class="text-emerald-300">「ソロ一括」</strong> ボタンを押すと、<strong class="text-white">1人（ソロ）設定のボスだけを一括でチェック／解除</strong>できます。
+        </p>
+
+        <!-- 図解：キャラカードイメージ -->
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-sm text-white">もぐもぐアデル</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">本鯖</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold ring-2 ring-emerald-400/40">ソロ一括</span>
+              <span class="px-2 py-1 rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-[11px] font-semibold">ボス設定</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl border bg-emerald-500/15 border-emerald-500/40 text-emerald-200 text-[11px]">
+              <span class="font-semibold">Hスウ</span>
+              <span class="font-mono text-[10px]">1人 6362万</span>
+            </div>
+            <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl border bg-emerald-500/15 border-emerald-500/40 text-emerald-200 text-[11px]">
+              <span class="font-semibold">Hデミアン</span>
+              <span class="font-mono text-[10px]">1人 6169万</span>
+            </div>
+            <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl border bg-slate-900 border-slate-800 text-slate-300 text-[11px]">
+              <span class="font-semibold">Nカロス</span>
+              <span class="font-mono text-[10px] text-amber-300">4人 6350万</span>
+            </div>
+            <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl border bg-slate-900 border-slate-800 text-slate-300 text-[11px]">
+              <span class="font-semibold">Nカリーン</span>
+              <span class="font-mono text-[10px] text-amber-300">6人 5439万</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 2 ==================== -->
+    <section id="step2" class="space-y-5 scroll-mt-24">
+      <div class="flex items-center gap-3">
+        <span class="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-sm flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20">2</span>
+        <div>
+          <h2 class="text-xl font-extrabold text-white">ギルドPT（固定PT）の使い方</h2>
+          <p class="text-xs text-slate-400 mt-0.5">ユーザ・キャラの登録が終わったら、「ギルドPT一覧」タブで固定PTを管理できます。</p>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="space-y-2">
+            <h3 class="text-sm font-bold text-amber-300 flex items-center gap-2">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              ① 新規PTを作成する
+            </h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              右上の <strong class="text-amber-300">「新規PTを作成」</strong> から、PT名・サーバ（本鯖／チャレ鯖）・対象ボス・参加メンバーを選んで登録します。野良や助っ人など未登録のキャラも <strong class="text-white">「登録外メンバー」</strong> から追加できます。
+            </p>
+          </div>
+          <div class="space-y-2">
+            <h3 class="text-sm font-bold text-emerald-300 flex items-center gap-2">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              ② 討伐チェックが自動連動！
+            </h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              PT一覧でボス名または左端のチェックを押すと、<strong class="text-white">参加メンバー全員のキャラ管理側にも自動で討伐済みが反映</strong>されます。
+            </p>
+          </div>
+        </div>
+
+        <!-- 図解：新規PT作成モーダルイメージ -->
+        <div class="bg-slate-950 border border-slate-700/80 rounded-2xl overflow-hidden shadow-xl">
+          <div class="px-4 py-2.5 border-b border-slate-800 bg-slate-900/90 flex items-center justify-between">
+            <span class="text-xs font-bold text-white flex items-center gap-1.5">
+              <i data-lucide="shield" class="w-3.5 h-3.5 text-amber-400"></i>
+              新規PTを作成（入力画面イメージ）
+            </span>
+            <span class="text-[10px] text-slate-400">※ 保存すると各メンバーのキャラ管理にも対象ボスが自動追加されます</span>
+          </div>
+          <div class="p-4 space-y-3.5 text-xs">
+            <!-- PT名・サーバ・周期 -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2">
+                <div class="text-[10px] text-slate-400 mb-0.5">PT名</div>
+                <div class="text-white font-semibold truncate">木曜22時 Eカロス・E対敵者・マリシャ</div>
+              </div>
+              <div class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 flex items-center justify-between">
+                <div>
+                  <div class="text-[10px] text-slate-400 mb-0.5">サーバ</div>
+                  <div class="text-white font-semibold">本鯖</div>
+                </div>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-500"></i>
+              </div>
+              <div class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 flex items-center justify-between">
+                <div>
+                  <div class="text-[10px] text-slate-400 mb-0.5">周期</div>
+                  <div class="text-white font-semibold">週ボス</div>
+                </div>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-500"></i>
+              </div>
+            </div>
+
+            <!-- 対象ボス選択 -->
+            <div class="space-y-1.5">
+              <div class="text-[11px] font-semibold text-slate-300">対象ボス（複数選択可）</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800">
+                  <span class="font-semibold text-white">監視者カロス</span>
+                  <div class="flex gap-1">
+                    <span class="px-2 py-0.5 rounded border border-white bg-slate-200 text-slate-950 text-[10px] font-bold">E</span>
+                    <span class="px-2 py-0.5 rounded border border-sky-500/40 text-sky-300 text-[10px] font-bold">N</span>
+                    <span class="px-2 py-0.5 rounded border border-amber-500/40 text-amber-300 text-[10px] font-bold">C</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800">
+                  <span class="font-semibold text-white">最初の対敵者</span>
+                  <div class="flex gap-1">
+                    <span class="px-2 py-0.5 rounded border border-white bg-slate-200 text-slate-950 text-[10px] font-bold">E</span>
+                    <span class="px-2 py-0.5 rounded border border-sky-500/40 text-sky-300 text-[10px] font-bold">N</span>
+                    <span class="px-2 py-0.5 rounded border border-rose-500/40 text-rose-300 text-[10px] font-bold">H</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800">
+                  <span class="font-semibold text-white">マリシャ</span>
+                  <div class="flex gap-1">
+                    <span class="px-2 py-0.5 rounded border border-sky-400 bg-sky-500 text-slate-950 text-[10px] font-bold">N</span>
+                    <span class="px-2 py-0.5 rounded border border-purple-500/40 text-purple-300 text-[10px] font-bold">EX</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 参加メンバー選択 -->
+            <div class="space-y-1.5">
+              <div class="text-[11px] font-semibold text-slate-300">参加メンバー（ユーザを選んでキャラを指定）</div>
+              <div class="flex flex-wrap gap-1.5 p-2 rounded-xl bg-slate-900/80 border border-slate-800">
+                <span class="px-2.5 py-1 rounded-lg border border-amber-500 bg-amber-500/20 text-amber-200 font-semibold flex items-center gap-1">
+                  <span class="w-3 h-3 rounded bg-amber-500 text-slate-950 inline-flex items-center justify-center"><i data-lucide="check" class="w-2.5 h-2.5"></i></span>
+                  もぐもぐ
+                </span>
+                <span class="px-2.5 py-1 rounded-lg border border-amber-500 bg-amber-500/20 text-amber-200 font-semibold flex items-center gap-1">
+                  <span class="w-3 h-3 rounded bg-amber-500 text-slate-950 inline-flex items-center justify-center"><i data-lucide="check" class="w-2.5 h-2.5"></i></span>
+                  明太子
+                </span>
+                <span class="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-950 text-slate-400">ツナマヨ</span>
+              </div>
+              <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-900 border border-amber-500/40">
+                <span class="font-bold text-white flex items-center gap-1.5"><i data-lucide="user" class="w-3 h-3 text-amber-400"></i>もぐもぐ</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-slate-200 text-[11px]">もぐもぐアデル (アデル / 本鯖) ▾</span>
+              </div>
+            </div>
+
+            <!-- 登録外メンバー -->
+            <div class="flex flex-wrap items-center gap-2 pt-0.5">
+              <span class="text-[11px] text-slate-400">登録外メンバー：</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-slate-900 border border-dashed border-slate-600 text-slate-200 text-[11px]">野良ビショ ×</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 図解：PTカードイメージ -->
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-6 h-6 rounded-lg bg-emerald-500 text-slate-950 flex items-center justify-center shrink-0">
+              <i data-lucide="check" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-sm text-white">木曜22時 Eカロス・E対敵者・マリシャ固定</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">本鯖</span>
+                <span class="text-xs font-mono text-amber-300">8398万/人</span>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap mt-1.5">
+                <span class="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold">Eカロス ✓</span>
+                <span class="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold">E対敵者 ✓</span>
+                <span class="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold">Nマリシャ ✓</span>
+              </div>
+            </div>
+          </div>
+          <div class="text-[11px] text-emerald-400 font-semibold flex items-center gap-1 shrink-0">
+            <i data-lucide="arrow-right-left" class="w-3.5 h-3.5"></i>
+            メンバーのキャラ管理へ自動反映
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STEP 3 ==================== -->
+    <section id="step3" class="space-y-5 scroll-mt-24">
+      <div class="flex items-center gap-3">
+        <span class="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-sm flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20">3</span>
+        <div>
+          <h2 class="text-xl font-extrabold text-white">結晶代一覧と自動リセットについて</h2>
+          <p class="text-xs text-slate-400 mt-0.5">討伐チェックはすべて日本時間（JST）で自動的にリセットされます。</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-1.5">
+          <div class="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+            <i data-lucide="sun" class="w-4 h-4 text-sky-400"></i> 日ボス
+          </div>
+          <div class="text-sm font-extrabold text-white">毎日 0:00 リセット</div>
+          <p class="text-[11px] text-slate-400">デイリーボスのチェックが毎日0時にリセットされます。</p>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-1.5">
+          <div class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+            <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i> 週ボス
+          </div>
+          <div class="text-sm font-extrabold text-white">毎週 木曜 0:00 リセット</div>
+          <p class="text-[11px] text-slate-400">1キャラ最大12体まで。週ボスとPTの討伐がリセットされます。</p>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-1.5">
+          <div class="text-xs font-bold text-purple-300 flex items-center gap-1.5">
+            <i data-lucide="moon" class="w-4 h-4 text-purple-400"></i> 月ボス（暗黒）
+          </div>
+          <div class="text-sm font-extrabold text-white">毎月 1日 0:00 リセット</div>
+          <p class="text-[11px] text-slate-400">暗黒の魔法使いは毎月1日にリセットされます。</p>
+        </div>
+      </div>
+
+      <!-- タイマー色分け図解 -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="text-xs font-bold text-slate-300">ヘッダーのカウントダウンタイマー（残り時間で色が変わります）</div>
+        <div class="flex flex-wrap gap-2.5">
+          <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span class="text-emerald-300 font-bold">緑色：</span>
+            <span class="text-slate-300">残り72時間以上</span>
+          </div>
+          <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span class="text-amber-300 font-bold">黄色：</span>
+            <span class="text-slate-300">残り72時間以内</span>
+          </div>
+          <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs">
+            <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+            <span class="text-rose-300 font-bold">赤色：</span>
+            <span class="text-slate-300">残り24時間以内（消化忘れ注意！）</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      window.lucide.createIcons();
+    }
+  </script>
+</body>
+</html>
