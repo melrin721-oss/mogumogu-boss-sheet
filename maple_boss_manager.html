@@ -1,0 +1,3277 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>もぐもぐ団 ボス管理シート</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #020617;
+      color: #f8fafc;
+    }
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    /* トーストアニメーション */
+    @keyframes slideInUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-enter {
+      animation: slideInUp 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- ローディングオーバーレイ -->
+  <div id="loadingOverlay" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center gap-3 transition-opacity duration-300">
+    <div class="w-10 h-10 rounded-full border-4 border-amber-500/30 border-t-amber-400 animate-spin"></div>
+    <p class="text-sm font-medium text-slate-300">データを読み込み中...</p>
+  </div>
+
+  <!-- トースト通知コンテナ -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- 共通モーダル -->
+  <div id="modalBackdrop" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4 overflow-y-auto" onclick="if(event.target === this) closeModal()">
+    <div id="modalContainer" class="w-full max-w-2xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden my-auto transform transition-all">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-800 bg-slate-900/90">
+        <h3 id="modalTitle" class="text-base font-bold text-white flex items-center gap-2">モーダル</h3>
+        <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition" aria-label="閉じる">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="modalBody" class="p-5 max-h-[82vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- メインヘッダー -->
+  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/90">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- 左：ロゴ＆タイトル -->
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
+              <i data-lucide="swords" class="w-5 h-5 text-slate-950"></i>
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-2 flex-wrap">
+                <span id="appTitleText" class="truncate">もぐもぐ団 ボス管理シート</span>
+                <button type="button" id="editTitleBtn" onclick="openTitleModal()" class="p-1 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-slate-800/80 transition shrink-0" title="タイトルを編集">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">JMS</span>
+              </h1>
+              <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
+                <span id="syncStatusBadge" class="inline-flex items-center gap-1 text-emerald-400">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                  同期準備中
+                </span>
+                <span class="text-slate-600">•</span>
+                <span>木曜0時 自動週リセット / 毎月1日 暗黒リセット (JST)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右：カウントダウンタイマー＆管理者ボタン -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- 週ボスリセットタイマー -->
+          <div id="weeklyResetBox" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs transition-colors">
+            <i data-lucide="clock" id="weeklyResetIcon" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
+            <span class="text-slate-300 font-medium">週ボス:</span>
+            <span id="weeklyCountdown" class="font-mono font-bold text-emerald-300">--日 --:--:--</span>
+          </div>
+
+          <!-- 暗黒（月ボス）リセットタイマー -->
+          <div id="monthlyResetBox" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs transition-colors">
+            <i data-lucide="moon" id="monthlyResetIcon" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
+            <span class="text-slate-300 font-medium">月ボス:</span>
+            <span id="monthlyCountdown" class="font-mono font-bold text-emerald-300">--日 --:--:--</span>
+          </div>
+
+          <a href="./usage_guide.html" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 transition flex items-center gap-1.5" title="使い方ガイドを開く">
+            <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+            <span>使い方</span>
+          </a>
+
+          <button type="button" onclick="openAdminModal()" id="adminModeBtn" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition flex items-center gap-1.5" title="管理者モードの切り替え・PW変更">
+            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+            <span>編集ロック中</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ナビゲーションタブ -->
+      <nav class="flex items-center gap-1.5 mt-3 overflow-x-auto pb-0.5">
+        <button type="button" id="tab-parties" onclick="switchTab('parties')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 whitespace-nowrap bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20">
+          <i data-lucide="shield" class="w-4 h-4"></i>
+          ギルドPT一覧
+          <span id="badge-parties" class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-950/20 font-mono">0</span>
+        </button>
+        <button type="button" id="tab-users" onclick="switchTab('users')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 whitespace-nowrap text-slate-300 hover:bg-slate-800/80">
+          <i data-lucide="users" class="w-4 h-4"></i>
+          ユーザ・キャラ管理
+          <span id="badge-users" class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-800 text-slate-300 font-mono">0</span>
+        </button>
+        <button type="button" id="tab-master" onclick="switchTab('master')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 whitespace-nowrap text-slate-300 hover:bg-slate-800/80">
+          <i data-lucide="gem" class="w-4 h-4"></i>
+          結晶代一覧
+          <span id="badge-master" class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-800 text-slate-300 font-mono">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-5 py-5">
+
+    <!-- ==================== 1. ギルドPT一覧タブ ==================== -->
+    <section id="view-parties" class="space-y-4">
+      <!-- コントロールバー -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 flex-1">
+          <div class="relative flex-1 min-w-[180px] max-w-xs">
+            <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input type="text" id="partySearchInput" oninput="renderParties()" placeholder="PT名・キャラ名・ボス名で検索..." class="w-full bg-slate-950 border border-slate-700/80 rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500">
+          </div>
+          <select id="partyServerFilter" onchange="renderParties()" class="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-amber-500">
+            <option value="all">全サーバ</option>
+            <option value="main">本鯖のみ</option>
+            <option value="challenger">チャレ鯖のみ</option>
+          </select>
+          <select id="partyStatusFilter" onchange="renderParties()" class="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-amber-500">
+            <option value="all">すべて表示</option>
+            <option value="incomplete">未討伐あり</option>
+            <option value="complete">全討伐済み</option>
+          </select>
+        </div>
+        <button type="button" onclick="openPartyModal()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 shadow-lg shadow-amber-500/15 shrink-0">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          新規PTを作成
+        </button>
+      </div>
+
+      <!-- サマリーバー -->
+      <div id="partySummaryBar" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+
+      <!-- PTスリムリスト -->
+      <div id="partyListContainer" class="space-y-2"></div>
+    </section>
+
+    <!-- ==================== 2. ユーザー・キャラ管理タブ ==================== -->
+    <section id="view-users" class="hidden">
+      <div class="flex flex-col lg:flex-row gap-4 items-start">
+        <!-- 左サイドバー：メンバー一覧（20人以上対応の高密度リスト） -->
+        <aside class="w-full lg:w-64 xl:w-72 shrink-0 bg-slate-900/80 border border-slate-800 rounded-2xl p-3 lg:sticky lg:top-32 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+              <i data-lucide="users" class="w-3.5 h-3.5 text-amber-400"></i>
+              ギルドメンバー
+              <span id="memberCountLabel" class="text-[11px] font-mono text-slate-500">(0)</span>
+            </h2>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="openSheetImportModal()" class="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-bold text-[11px] transition flex items-center gap-1" title="スプレッドシートから一括インポート">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                シート取込
+              </button>
+              <button type="button" onclick="openUserModal()" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition flex items-center gap-1">
+                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                ユーザ作成
+              </button>
+            </div>
+          </div>
+
+          <div class="flex gap-1.5">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input type="text" id="memberSearchInput" oninput="renderUsers()" placeholder="名前・キャラ検索..." class="w-full bg-slate-950 border border-slate-700/80 rounded-lg pl-8 pr-2 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500">
+            </div>
+            <select id="memberSortSelect" onchange="renderUsers()" class="bg-slate-950 border border-slate-700/80 rounded-lg px-2 py-1.5 text-[11px] text-slate-300 focus:outline-none focus:border-amber-500">
+              <option value="created">登録順</option>
+              <option value="name">名前順</option>
+              <option value="income">収入順</option>
+            </select>
+          </div>
+
+          <div id="userSidebarList" class="space-y-1 max-h-[60vh] overflow-y-auto pr-0.5"></div>
+        </aside>
+
+        <!-- 右メイン：選択ユーザーのキャラ＆ボス管理 -->
+        <div id="userDetailContainer" class="flex-1 min-w-0 w-full space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 結晶代一覧タブ ==================== -->
+    <section id="view-master" class="hidden space-y-4">
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 flex-1">
+          <div class="relative flex-1 min-w-[180px] max-w-xs">
+            <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input type="text" id="masterSearchInput" oninput="renderBossMaster()" placeholder="ボス名で検索..." class="w-full bg-slate-950 border border-slate-700/80 rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500">
+          </div>
+          <select id="masterCycleFilter" onchange="renderBossMaster()" class="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-amber-500">
+            <option value="weekly_monthly">週・月ボスのみ</option>
+            <option value="all">すべて（日ボス含む）</option>
+            <option value="weekly">週ボスのみ</option>
+            <option value="monthly">月ボスのみ</option>
+            <option value="daily">日ボスのみ</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center gap-2" id="masterAdminActions">
+          <span id="masterSelectedInfo" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs text-amber-200 font-semibold">
+            <span id="masterSelectedCount">0件選択中</span>
+            <button type="button" onclick="clearBossSelection()" class="ml-1 text-amber-400 hover:text-white underline text-[11px]">解除</button>
+          </span>
+          <button type="button" onclick="openSyncPresetModal()" class="px-3.5 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 font-semibold text-xs sm:text-sm transition flex items-center gap-1.5" title="最新ボスマスタ・結晶代プリセットを反映します">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            プリセット最新化
+          </button>
+          <button type="button" onclick="openAddBossMasterModal()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            ボス追加
+          </button>
+        </div>
+      </div>
+
+      <!-- 週ボス（通常）テーブル -->
+      <div id="masterWeeklySection" class="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-800 bg-slate-900 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="gem" class="w-4 h-4 text-amber-400"></i>
+            週ボス結晶代一覧（本鯖・チャレ鯖共通）
+          </h3>
+          <span class="text-[11px] text-slate-400">金額を変更してEnterまたはフォーカスアウトで即時保存</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 text-[11px] font-semibold text-slate-400 uppercase bg-slate-950/50">
+                <th class="py-2.5 px-3">ボス名</th>
+                <th class="py-2.5 px-3">難易度</th>
+                <th class="py-2.5 px-3">区分</th>
+                <th class="py-2.5 px-3">結晶代 (ソロ)</th>
+                <th class="py-2.5 px-3 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="masterRegularBody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 月ボス（暗黒の魔法使い）別枠テーブル -->
+      <div id="masterMonthlySection" class="bg-slate-900/80 border border-purple-500/30 rounded-2xl overflow-hidden">
+        <div class="px-4 py-3 border-b border-purple-500/20 bg-purple-950/25 flex items-center justify-between flex-wrap gap-2">
+          <h3 class="text-sm font-bold text-purple-200 flex items-center gap-2">
+            <i data-lucide="moon" class="w-4 h-4 text-purple-400"></i>
+            月ボス結晶代一覧（毎月1日リセット）
+          </h3>
+          <span class="text-[11px] text-purple-300/80">暗黒の魔法使い（週12体枠外）</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 text-[11px] font-semibold text-slate-400 uppercase bg-slate-950/50">
+                <th class="py-2.5 px-3">ボス名</th>
+                <th class="py-2.5 px-3">難易度</th>
+                <th class="py-2.5 px-3">区分</th>
+                <th class="py-2.5 px-3">結晶代 (ソロ)</th>
+                <th class="py-2.5 px-3 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="masterMonthlyBody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 日ボス別枠テーブル -->
+      <div id="masterDailySection" class="bg-slate-900/80 border border-slate-700/80 rounded-2xl overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-800 bg-slate-900 flex items-center justify-between flex-wrap gap-2">
+          <h3 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+            <i data-lucide="sun" class="w-4 h-4 text-sky-400"></i>
+            日ボス結晶代一覧（毎日0時リセット）
+          </h3>
+          <span class="text-[11px] text-slate-400">※ フィルターで「すべて」または「日ボスのみ」を選ぶと表示されます</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 text-[11px] font-semibold text-slate-400 uppercase bg-slate-950/50">
+                <th class="py-2.5 px-3">ボス名</th>
+                <th class="py-2.5 px-3">難易度</th>
+                <th class="py-2.5 px-3">区分</th>
+                <th class="py-2.5 px-3">結晶代 (ソロ)</th>
+                <th class="py-2.5 px-3 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="masterDailyBody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- シーズンボス（チャレ鯖限定）別枠テーブル -->
+      <div class="bg-slate-900/80 border border-cyan-500/30 rounded-2xl overflow-hidden">
+        <div class="px-4 py-3 border-b border-cyan-500/20 bg-cyan-950/25 flex items-center justify-between flex-wrap gap-2">
+          <h3 class="text-sm font-bold text-cyan-200 flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-4 h-4 text-cyan-400"></i>
+            シーズンボス（チャレ鯖限定・週12体枠外）
+          </h3>
+          <span class="text-[11px] text-cyan-300/80">チャレンジャーズワールドでのみ選択可能です</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 text-[11px] font-semibold text-slate-400 uppercase bg-slate-950/50">
+                <th class="py-2.5 px-3">ボス名</th>
+                <th class="py-2.5 px-3">難易度</th>
+                <th class="py-2.5 px-3">区分</th>
+                <th class="py-2.5 px-3">結晶代 (ソロ)</th>
+                <th class="py-2.5 px-3 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="masterSeasonBody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. 全ボス・最新結晶代プリセット定義（メイプル研究所参考：全39ボス・89+難易度）
+    // =========================================================================
+    const DEFAULT_BOSS_MASTER = [
+      // --- ～199Lv 日ボス ---
+      { id: 'zakum_e', bossGroup: 'zakum', groupName: 'ジャクム', difficulty: 'E', name: 'Eジャクム', shortName: 'Eジャクム', cycle: 'daily', mainPrice: 120000, challengerPrice: 120000, order: 100 },
+      { id: 'zakum_n', bossGroup: 'zakum', groupName: 'ジャクム', difficulty: 'N', name: 'Nジャクム', shortName: 'Nジャクム', cycle: 'daily', mainPrice: 367000, challengerPrice: 367000, order: 101 },
+      { id: 'papulatus_e', bossGroup: 'papulatus', groupName: 'ビシャスプラント', difficulty: 'E', name: 'Eビシャスプラント', shortName: 'Eビシャス', cycle: 'daily', mainPrice: 410000, challengerPrice: 410000, order: 190 },
+      { id: 'magnus_e', bossGroup: 'magnus', groupName: 'マグナス', difficulty: 'E', name: 'Eマグナス', shortName: 'Eマグナス', cycle: 'daily', mainPrice: 433000, challengerPrice: 433000, order: 140 },
+      { id: 'hilla_n', bossGroup: 'hilla', groupName: 'ヒルラ', difficulty: 'N', name: 'Nヒルラ', shortName: 'Nヒルラ', cycle: 'daily', mainPrice: 480000, challengerPrice: 480000, order: 130 },
+      { id: 'ranmaru_n', bossGroup: 'ranmaru', groupName: 'モリランマル', difficulty: 'N', name: 'Nモリランマル', shortName: 'Nランマル', cycle: 'daily', mainPrice: 504000, challengerPrice: 504000, order: 500 },
+      { id: 'horntail_e', bossGroup: 'horntail', groupName: 'ホーンテイル', difficulty: 'E', name: 'Eホーンテイル', shortName: 'Eホンテ', cycle: 'daily', mainPrice: 529000, challengerPrice: 529000, order: 510 },
+      { id: 'pierre_n', bossGroup: 'pierre', groupName: 'ピエール', difficulty: 'N', name: 'Nピエール', shortName: 'Nピエール', cycle: 'daily', mainPrice: 580000, challengerPrice: 580000, order: 150 },
+      { id: 'vonbon_n', bossGroup: 'vonbon', groupName: 'バンバン', difficulty: 'N', name: 'Nバンバン', shortName: 'Nバンバン', cycle: 'daily', mainPrice: 580000, challengerPrice: 580000, order: 160 },
+      { id: 'queen_n', bossGroup: 'queen', groupName: 'ブラッディクイーン', difficulty: 'N', name: 'Nブラッディクイーン', shortName: 'Nクイーン', cycle: 'daily', mainPrice: 580000, challengerPrice: 580000, order: 170 },
+      { id: 'vellum_n', bossGroup: 'vellum', groupName: 'ベルルム', difficulty: 'N', name: 'Nベルルム', shortName: 'Nベルルム', cycle: 'daily', mainPrice: 580000, challengerPrice: 580000, order: 180 },
+      { id: 'horntail_n', bossGroup: 'horntail', groupName: 'ホーンテイル', difficulty: 'N', name: 'Nホーンテイル', shortName: 'Nホンテ', cycle: 'daily', mainPrice: 607000, challengerPrice: 607000, order: 511 },
+      { id: 'vonleon_e', bossGroup: 'vonleon', groupName: 'ヴァンレオン', difficulty: 'E', name: 'Eヴァンレオン', shortName: 'Eバンレオン', cycle: 'daily', mainPrice: 634000, challengerPrice: 634000, order: 520 },
+      { id: 'arkarium_e', bossGroup: 'arkarium', groupName: 'アカイラム', difficulty: 'E', name: 'Eアカイラム', shortName: 'Eアカイラム', cycle: 'daily', mainPrice: 691000, challengerPrice: 691000, order: 530 },
+      { id: 'omni_n', bossGroup: 'omni', groupName: 'カウン', difficulty: 'N', name: 'Nカウン', shortName: 'Nカウン', cycle: 'daily', mainPrice: 750000, challengerPrice: 750000, order: 540 },
+      { id: 'horntail_c', bossGroup: 'horntail', groupName: 'ホーンテイル', difficulty: 'C', name: 'Cホーンテイル', shortName: 'Cホンテ', cycle: 'daily', mainPrice: 811000, challengerPrice: 811000, order: 512 },
+      { id: 'pinkbean_n', bossGroup: 'pinkbean', groupName: 'ピンクビーン', difficulty: 'N', name: 'Nピンクビーン', shortName: 'Nビーン', cycle: 'daily', mainPrice: 842000, challengerPrice: 842000, order: 110 },
+      { id: 'vonleon_n', bossGroup: 'vonleon', groupName: 'ヴァンレオン', difficulty: 'N', name: 'Nヴァンレオン', shortName: 'Nバンレオン', cycle: 'daily', mainPrice: 874000, challengerPrice: 874000, order: 521 },
+      { id: 'vonleon_h', bossGroup: 'vonleon', groupName: 'ヴァンレオン', difficulty: 'H', name: 'Hヴァンレオン', shortName: 'Hバンレオン', cycle: 'daily', mainPrice: 1470000, challengerPrice: 1470000, order: 522 },
+      { id: 'arkarium_n', bossGroup: 'arkarium', groupName: 'アカイラム', difficulty: 'N', name: 'Nアカイラム', shortName: 'Nアカイラム', cycle: 'daily', mainPrice: 1510000, challengerPrice: 1510000, order: 531 },
+      { id: 'magnus_n', bossGroup: 'magnus', groupName: 'マグナス', difficulty: 'N', name: 'Nマグナス', shortName: 'Nマグナス', cycle: 'daily', mainPrice: 1550000, challengerPrice: 1550000, order: 141 },
+      { id: 'ranmaru_h', bossGroup: 'ranmaru', groupName: 'モリランマル', difficulty: 'H', name: 'Hモリランマル', shortName: 'Hランマル', cycle: 'daily', mainPrice: 1590000, challengerPrice: 1590000, order: 501 },
+      { id: 'papulatus_n', bossGroup: 'papulatus', groupName: 'ビシャスプラント', difficulty: 'N', name: 'Nビシャスプラント', shortName: 'Nビシャス', cycle: 'daily', mainPrice: 1590000, challengerPrice: 1590000, order: 191 },
+      { id: 'gollux_e', bossGroup: 'gollux', groupName: 'ヴェラッド', difficulty: 'E', name: 'Eヴェラッド', shortName: 'Eヴェラッド', cycle: 'daily', mainPrice: 0, challengerPrice: 0, order: 550 },
+      { id: 'gollux_n', bossGroup: 'gollux', groupName: 'ヴェラッド', difficulty: 'N', name: 'Nヴェラッド', shortName: 'Nヴェラッド', cycle: 'daily', mainPrice: 0, challengerPrice: 0, order: 551 },
+      { id: 'gollux_h', bossGroup: 'gollux', groupName: 'ヴェラッド', difficulty: 'H', name: 'Hヴェラッド', shortName: 'Hヴェラッド', cycle: 'daily', mainPrice: 0, challengerPrice: 0, order: 552 },
+      { id: 'gollux_hell', bossGroup: 'gollux', groupName: 'ヴェラッド', difficulty: 'EX', name: 'Hellヴェラッド', shortName: 'Hellヴェラ', cycle: 'daily', mainPrice: 0, challengerPrice: 0, order: 553 },
+      { id: 'boss_oyabun', bossGroup: 'oyabun', groupName: '大親分', difficulty: 'N', name: 'N大親分', shortName: 'N大親分', cycle: 'daily', mainPrice: 433000, challengerPrice: 433000, order: 560 },
+      { id: 'boss_toad', bossGroup: 'toad', groupName: '大ガマガエル', difficulty: 'N', name: 'N大ガマガエル', shortName: 'N大ガマ', cycle: 'daily', mainPrice: 529000, challengerPrice: 529000, order: 561 },
+      { id: 'boss_gama', bossGroup: 'gama', groupName: '暴走したガマ妖怪', difficulty: 'N', name: 'N暴走したガマ妖怪', shortName: 'Nガマ妖怪', cycle: 'daily', mainPrice: 691000, challengerPrice: 691000, order: 562 },
+
+      // --- 週ボス（～199Lv） ---
+      { id: 'cygnus_e', bossGroup: 'cygnus', groupName: 'シグナス', difficulty: 'E', name: 'Eシグナス', shortName: 'Eシグナス', cycle: 'weekly', mainPrice: 7380000, challengerPrice: 7380000, order: 120 },
+      { id: 'hilla_h', bossGroup: 'hilla', groupName: 'ヒルラ', difficulty: 'H', name: 'Hヒルラ', shortName: 'Hヒルラ', cycle: 'weekly', mainPrice: 9010000, challengerPrice: 9010000, order: 131 },
+      { id: 'pinkbean_c', bossGroup: 'pinkbean', groupName: 'ピンクビーン', difficulty: 'C', name: 'Cピンクビーン', shortName: 'Cビーン', cycle: 'weekly', mainPrice: 9450000, challengerPrice: 9450000, order: 111 },
+      { id: 'cygnus_n', bossGroup: 'cygnus', groupName: 'シグナス', difficulty: 'N', name: 'Nシグナス', shortName: 'Nシグナス', cycle: 'weekly', mainPrice: 10530000, challengerPrice: 10530000, order: 121 },
+      { id: 'zakum_c', bossGroup: 'zakum', groupName: 'ジャクム', difficulty: 'C', name: 'Cジャクム', shortName: 'Cジャクム', cycle: 'weekly', mainPrice: 11150000, challengerPrice: 11150000, order: 102 },
+      { id: 'pierre_c', bossGroup: 'pierre', groupName: 'ピエール', difficulty: 'C', name: 'Cピエール', shortName: 'Cピエール', cycle: 'weekly', mainPrice: 11150000, challengerPrice: 11150000, order: 151 },
+      { id: 'vonbon_c', bossGroup: 'vonbon', groupName: 'バンバン', difficulty: 'C', name: 'Cバンバン', shortName: 'Cバンバン', cycle: 'weekly', mainPrice: 11150000, challengerPrice: 11150000, order: 161 },
+      { id: 'queen_c', bossGroup: 'queen', groupName: 'ブラッディクイーン', difficulty: 'C', name: 'Cブラッディクイーン', shortName: 'Cクイーン', cycle: 'weekly', mainPrice: 11150000, challengerPrice: 11150000, order: 171 },
+      { id: 'magnus_h', bossGroup: 'magnus', groupName: 'マグナス', difficulty: 'H', name: 'Hマグナス', shortName: 'Hマグナス', cycle: 'weekly', mainPrice: 12170000, challengerPrice: 12170000, order: 142 },
+      { id: 'vellum_c', bossGroup: 'vellum', groupName: 'ベルルム', difficulty: 'C', name: 'Cベルルム', shortName: 'Cベルルム', cycle: 'weekly', mainPrice: 13450000, challengerPrice: 13450000, order: 181 },
+      { id: 'pno_n', bossGroup: 'pno', groupName: 'ノウ姫', difficulty: 'N', name: 'Nノウ姫', shortName: 'Nノウ姫', cycle: 'weekly', mainPrice: 14430000, challengerPrice: 14430000, order: 200 },
+      { id: 'papulatus_c', bossGroup: 'papulatus', groupName: 'ビシャスプラント', difficulty: 'C', name: 'Cビシャスプラント', shortName: 'Cビシャス', cycle: 'weekly', mainPrice: 16500000, challengerPrice: 16500000, order: 192 },
+      { id: 'akechi_n', bossGroup: 'akechi', groupName: 'アケチミツヒデ', difficulty: 'N', name: 'Nアケチミツヒデ', shortName: 'Nアケチ', cycle: 'weekly', mainPrice: 17970000, challengerPrice: 17970000, order: 210 },
+      { id: 'lotus_n', bossGroup: 'lotus', groupName: 'スウ', difficulty: 'N', name: 'Nスウ', shortName: 'Nスウ', cycle: 'weekly', mainPrice: 20790000, challengerPrice: 20790000, order: 220 },
+      { id: 'damien_n', bossGroup: 'damien', groupName: 'デミアン', difficulty: 'N', name: 'Nデミアン', shortName: 'Nデミアン', cycle: 'weekly', mainPrice: 22170000, challengerPrice: 22170000, order: 230 },
+
+      // --- 週ボス（200～259Lv） ---
+      { id: 'slime_n', bossGroup: 'slime', groupName: 'ガーディアンエンジェルスライム', difficulty: 'N', name: 'Nガーディアンエンジェルスライム', shortName: 'Nガデスラ', cycle: 'weekly', mainPrice: 30890000, challengerPrice: 30890000, order: 240 },
+      { id: 'lucid_e', bossGroup: 'lucid', groupName: 'ルシード', difficulty: 'E', name: 'Eルシード', shortName: 'Eルシ', cycle: 'weekly', mainPrice: 37570000, challengerPrice: 37570000, order: 250 },
+      { id: 'will_e', bossGroup: 'will', groupName: 'ウィル', difficulty: 'E', name: 'Eウィル', shortName: 'Eウィル', cycle: 'weekly', mainPrice: 41050000, challengerPrice: 41050000, order: 260 },
+      { id: 'lucid_n', bossGroup: 'lucid', groupName: 'ルシード', difficulty: 'N', name: 'Nルシード', shortName: 'Nルシ', cycle: 'weekly', mainPrice: 43660000, challengerPrice: 43660000, order: 251 },
+      { id: 'will_n', bossGroup: 'will', groupName: 'ウィル', difficulty: 'N', name: 'Nウィル', shortName: 'Nウィル', cycle: 'weekly', mainPrice: 49720000, challengerPrice: 49720000, order: 261 },
+      { id: 'gloom_n', bossGroup: 'gloom', groupName: 'ダスク', difficulty: 'N', name: 'Nダスク', shortName: 'Nダスク', cycle: 'weekly', mainPrice: 53090000, challengerPrice: 53090000, order: 270 },
+      { id: 'darknell_n', bossGroup: 'darknell', groupName: 'デュンケル', difficulty: 'N', name: 'Nデュンケル', shortName: 'Nデュンケル', cycle: 'weekly', mainPrice: 56560000, challengerPrice: 56560000, order: 300 },
+      { id: 'damien_h', bossGroup: 'damien', groupName: 'デミアン', difficulty: 'H', name: 'Hデミアン', shortName: 'Hデミアン', cycle: 'weekly', mainPrice: 61690000, challengerPrice: 61690000, order: 231 },
+      { id: 'lotus_h', bossGroup: 'lotus', groupName: 'スウ', difficulty: 'H', name: 'Hスウ', shortName: 'Hスウ', cycle: 'weekly', mainPrice: 63620000, challengerPrice: 63620000, order: 221 },
+      { id: 'lucid_h', bossGroup: 'lucid', groupName: 'ルシード', difficulty: 'H', name: 'Hルシード', shortName: 'Hルシ', cycle: 'weekly', mainPrice: 70310000, challengerPrice: 70310000, order: 252 },
+      { id: 'gloom_c', bossGroup: 'gloom', groupName: 'ダスク', difficulty: 'C', name: 'Cダスク', shortName: 'Cダスク', cycle: 'weekly', mainPrice: 81360000, challengerPrice: 81360000, order: 271 },
+      { id: 'vhilla_n', bossGroup: 'vhilla', groupName: '真・ヒルラ', difficulty: 'N', name: 'N真・ヒルラ', shortName: 'N真ヒルラ', cycle: 'weekly', mainPrice: 82790000, challengerPrice: 82790000, order: 280 },
+      { id: 'slime_c', bossGroup: 'slime', groupName: 'ガーディアンエンジェルスライム', difficulty: 'C', name: 'Cガーディアンエンジェルスライム', shortName: 'Cガデスラ', cycle: 'weekly', mainPrice: 85530000, challengerPrice: 85530000, order: 241 },
+      { id: 'will_h', bossGroup: 'will', groupName: 'ウィル', difficulty: 'H', name: 'Hウィル', shortName: 'Hウィル', cycle: 'weekly', mainPrice: 86220000, challengerPrice: 86220000, order: 262 },
+      { id: 'darknell_h', bossGroup: 'darknell', groupName: 'デュンケル', difficulty: 'H', name: 'Hデュンケル', shortName: 'Hデュンケル', cycle: 'weekly', mainPrice: 90870000, challengerPrice: 90870000, order: 301 },
+      { id: 'vhilla_h', bossGroup: 'vhilla', groupName: '真・ヒルラ', difficulty: 'H', name: 'H真・ヒルラ', shortName: 'H真ヒルラ', cycle: 'weekly', mainPrice: 102500000, challengerPrice: 102500000, order: 281 },
+
+      // --- 週ボス（260Lv～） ---
+      { id: 'malicia_n', bossGroup: 'malicia', groupName: 'マリシャ', difficulty: 'N', name: 'Nマリシャ', shortName: 'Nマリシャ', cycle: 'weekly', mainPrice: 143000000, challengerPrice: 143000000, order: 290 },
+      { id: 'seren_n', bossGroup: 'seren', groupName: '選ばれしセレン', difficulty: 'N', name: 'N選ばれしセレン', shortName: 'Nセレン', cycle: 'weekly', mainPrice: 175000000, challengerPrice: 175000000, order: 310 },
+      { id: 'kalos_e', bossGroup: 'kalos', groupName: '監視者カロス', difficulty: 'E', name: 'E監視者カロス', shortName: 'Eカロス', cycle: 'weekly', mainPrice: 178500000, challengerPrice: 178500000, order: 320 },
+      { id: 'adversary_e', bossGroup: 'adversary', groupName: '最初の対敵者', difficulty: 'E', name: 'E最初の対敵者', shortName: 'E対敵者', cycle: 'weekly', mainPrice: 182400000, challengerPrice: 182400000, order: 330 },
+      { id: 'seren_h', bossGroup: 'seren', groupName: '選ばれしセレン', difficulty: 'H', name: 'H選ばれしセレン', shortName: 'Hセレン', cycle: 'weekly', mainPrice: 186040000, challengerPrice: 186040000, order: 311 },
+      { id: 'kaling_e', bossGroup: 'kaling', groupName: 'カリーン', difficulty: 'E', name: 'Eカリーン', shortName: 'Eカリーン', cycle: 'weekly', mainPrice: 225970000, challengerPrice: 225970000, order: 340 },
+      { id: 'kalos_n', bossGroup: 'kalos', groupName: '監視者カロス', difficulty: 'N', name: 'N監視者カロス', shortName: 'Nカロス', cycle: 'weekly', mainPrice: 254000000, challengerPrice: 254000000, order: 321 },
+      { id: 'adversary_n', bossGroup: 'adversary', groupName: '最初の対敵者', difficulty: 'N', name: 'N最初の対敵者', shortName: 'N対敵者', cycle: 'weekly', mainPrice: 271300000, challengerPrice: 271300000, order: 331 },
+      { id: 'lotus_ex', bossGroup: 'lotus', groupName: 'スウ', difficulty: 'EX', name: 'EXスウ', shortName: 'EXスウ', cycle: 'weekly', mainPrice: 314380000, challengerPrice: 314380000, order: 222 },
+      { id: 'kaling_n', bossGroup: 'kaling', groupName: 'カリーン', difficulty: 'N', name: 'Nカリーン', shortName: 'Nカリーン', cycle: 'weekly', mainPrice: 326370000, challengerPrice: 326370000, order: 341 },
+      { id: 'limbo_n', bossGroup: 'limbo', groupName: 'リンボ', difficulty: 'N', name: 'Nリンボ', shortName: 'Nリンボ', cycle: 'weekly', mainPrice: 487740000, challengerPrice: 487740000, order: 370 },
+      { id: 'kalos_c', bossGroup: 'kalos', groupName: '監視者カロス', difficulty: 'C', name: 'C監視者カロス', shortName: 'Cカロス', cycle: 'weekly', mainPrice: 580000000, challengerPrice: 580000000, order: 322 },
+      { id: 'baldrix_n', bossGroup: 'baldrix', groupName: 'バルドリックス', difficulty: 'N', name: 'Nバルドリックス', shortName: 'Nバルド', cycle: 'weekly', mainPrice: 700350000, challengerPrice: 700350000, order: 380 },
+      { id: 'adversary_h', bossGroup: 'adversary', groupName: '最初の対敵者', difficulty: 'H', name: 'H最初の対敵者', shortName: 'H対敵者', cycle: 'weekly', mainPrice: 776250000, challengerPrice: 776250000, order: 332 },
+      { id: 'kaling_h', bossGroup: 'kaling', groupName: 'カリーン', difficulty: 'H', name: 'Hカリーン', shortName: 'Hカリーン', cycle: 'weekly', mainPrice: 862500000, challengerPrice: 862500000, order: 342 },
+      { id: 'limbo_h', bossGroup: 'limbo', groupName: 'リンボ', difficulty: 'H', name: 'Hリンボ', shortName: 'Hリンボ', cycle: 'weekly', mainPrice: 984840000, challengerPrice: 984840000, order: 371 },
+      { id: 'seren_ex', bossGroup: 'seren', groupName: '選ばれしセレン', difficulty: 'EX', name: 'EX選ばれしセレン', shortName: 'EXセレン', cycle: 'weekly', mainPrice: 1161600000, challengerPrice: 1161600000, order: 312 },
+      { id: 'baldrix_h', bossGroup: 'baldrix', groupName: 'バルドリックス', difficulty: 'H', name: 'Hバルドリックス', shortName: 'Hバルド', cycle: 'weekly', mainPrice: 1163340000, challengerPrice: 1163340000, order: 381 },
+      { id: 'kalos_ex', bossGroup: 'kalos', groupName: '監視者カロス', difficulty: 'EX', name: 'EX監視者カロス', shortName: 'EXカロス', cycle: 'weekly', mainPrice: 1684800000, challengerPrice: 1684800000, order: 323 },
+      { id: 'adversary_ex', bossGroup: 'adversary', groupName: '最初の対敵者', difficulty: 'EX', name: 'EX最初の対敵者', shortName: 'EX対敵者', cycle: 'weekly', mainPrice: 1784524000, challengerPrice: 1784524000, order: 333 },
+      { id: 'kaling_ex', bossGroup: 'kaling', groupName: 'カリーン', difficulty: 'EX', name: 'EXカリーン', shortName: 'EXカリーン', cycle: 'weekly', mainPrice: 2099440000, challengerPrice: 2099440000, order: 343 },
+      { id: 'malicia_ex', bossGroup: 'malicia', groupName: 'マリシャ', difficulty: 'EX', name: 'EXマリシャ', shortName: 'EXマリシャ', cycle: 'weekly', mainPrice: 2181917000, challengerPrice: 2181917000, order: 291 },
+      { id: 'brilliantstar_n', bossGroup: 'brilliantstar', groupName: '燦爛たる凶星', difficulty: 'N', name: 'N燦爛たる凶星', shortName: 'N凶星', cycle: 'weekly', mainPrice: 400000000, challengerPrice: 400000000, order: 350 },
+      { id: 'brilliantstar_h', bossGroup: 'brilliantstar', groupName: '燦爛たる凶星', difficulty: 'H', name: 'H燦爛たる凶星', shortName: 'H凶星', cycle: 'weekly', mainPrice: 900000000, challengerPrice: 900000000, order: 351 },
+      { id: 'jupiter_n', bossGroup: 'jupiter', groupName: 'ユピテル', difficulty: 'N', name: 'Nユピテル', shortName: 'Nユピテル', cycle: 'weekly', mainPrice: 600000000, challengerPrice: 600000000, order: 390 },
+      { id: 'jupiter_h', bossGroup: 'jupiter', groupName: 'ユピテル', difficulty: 'H', name: 'Hユピテル', shortName: 'Hユピテル', cycle: 'weekly', mainPrice: 1200000000, challengerPrice: 1200000000, order: 391 },
+      { id: 'verona_n', bossGroup: 'verona', groupName: 'ベローナ', difficulty: 'N', name: 'Nベローナ', shortName: 'Nベローナ', cycle: 'weekly', mainPrice: 0, challengerPrice: 0, order: 360 },
+      { id: 'verona_h', bossGroup: 'verona', groupName: 'ベローナ', difficulty: 'H', name: 'Hベローナ', shortName: 'Hベローナ', cycle: 'weekly', mainPrice: 0, challengerPrice: 0, order: 361 },
+      { id: 'verona_ex', bossGroup: 'verona', groupName: 'ベローナ', difficulty: 'EX', name: 'EXベローナ', shortName: 'EXベローナ', cycle: 'weekly', mainPrice: 0, challengerPrice: 0, order: 362 },
+
+      // --- 月ボス（暗黒の魔法使い） ---
+      { id: 'bm_h', bossGroup: 'bm', groupName: '暗黒の魔法使い', difficulty: 'H', name: 'H暗黒の魔法使い', shortName: 'H暗黒', cycle: 'monthly', mainPrice: 575660000, challengerPrice: 575660000, order: 600 },
+      { id: 'bm_ex', bossGroup: 'bm', groupName: '暗黒の魔法使い', difficulty: 'EX', name: 'EX暗黒の魔法使い', shortName: 'EX暗黒', cycle: 'monthly', mainPrice: 4000000000, challengerPrice: 4000000000, order: 601 },
+
+      // --- シーズンボス（チャレ鯖限定・週12体枠外） ---
+      { id: 'kai_n', bossGroup: 'kai', groupName: 'カイ', difficulty: 'N', name: 'Nカイ', shortName: 'Nカイ', cycle: 'weekly', isSeason: true, mainPrice: 0, challengerPrice: 0, order: 700 },
+      { id: 'meilin_n', bossGroup: 'meilin', groupName: 'メイリン', difficulty: 'N', name: 'Nメイリン', shortName: 'Nメイリン', cycle: 'weekly', isSeason: true, mainPrice: 0, challengerPrice: 0, order: 701 },
+      { id: 'meilin_h', bossGroup: 'meilin', groupName: 'メイリン', difficulty: 'H', name: 'Hメイリン', shortName: 'Hメイリン', cycle: 'weekly', isSeason: true, mainPrice: 0, challengerPrice: 0, order: 702 }
+    ];
+
+    const DIFF_ORDER = { 'E': 1, 'N': 2, 'H': 3, 'C': 4, 'EX': 5 };
+    const WEEKLY_BOSS_LIMIT = 12;
+    const WEEKLY_CRYSTAL_CAP = 90;
+    const LOCAL_STORAGE_KEY = 'maple_guild_boss_sheet_v3';
+
+    // =========================================================================
+    // 2. アプリ状態管理
+    // =========================================================================
+    const state = {
+      activeTab: 'parties',
+      appTitle: 'もぐもぐ団 ボス管理シート',
+      adminPassword: 'maple',
+      isAdmin: false,
+      bossMaster: [],
+      users: [],
+      characters: [],
+      parties: [],
+      selectedUserId: null,
+      onlyIncompleteChars: false,
+      collapsedChars: {},
+      useFirestore: false,
+      db: null,
+      appId: 'maple-boss-sheet',
+      isLoaded: false
+    };
+
+    let modalPartyState = null;
+    let modalCharBossState = null;
+    let draggedBossId = null;
+    const selectedBossIds = new Set();
+
+    // =========================================================================
+    // 3. JST日時・リセットタイマー（緑→黄→赤の色分け）＆ 周期キー判定
+    // =========================================================================
+    function getJstNow() {
+      const now = new Date();
+      const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+      return new Date(utc + (9 * 3600000));
+    }
+
+    function getCurrentCycleKeys() {
+      const jst = getJstNow();
+      const y = jst.getFullYear();
+      const m = String(jst.getMonth() + 1).padStart(2, '0');
+      const d = String(jst.getDate()).padStart(2, '0');
+      const dailyKey = `${y}-${m}-${d}`;
+      const monthlyKey = `${y}-${m}`;
+
+      // 週ボス：木曜0時基準
+      const dayOfWeek = jst.getDay(); // 0:日, 4:木
+      const diffToThu = (dayOfWeek >= 4) ? (dayOfWeek - 4) : (dayOfWeek + 3);
+      const thuDate = new Date(jst);
+      thuDate.setDate(jst.getDate() - diffToThu);
+      const wy = thuDate.getFullYear();
+      const wm = String(thuDate.getMonth() + 1).padStart(2, '0');
+      const wd = String(thuDate.getDate()).padStart(2, '0');
+      const weeklyKey = `${wy}-${wm}-${wd}`;
+
+      return { dailyKey, weeklyKey, monthlyKey };
+    }
+
+    function applyTimerColor(boxId, iconId, textId, remainMs) {
+      const box = document.getElementById(boxId);
+      const icon = document.getElementById(iconId);
+      const text = document.getElementById(textId);
+      if (!box || !icon || !text) return;
+
+      const hours = remainMs / 3600000;
+      let style;
+      if (hours <= 24) {
+        style = {
+          box: 'flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs transition-colors',
+          icon: 'w-3.5 h-3.5 text-rose-400 shrink-0',
+          text: 'font-mono font-bold text-rose-300'
+        };
+      } else if (hours <= 72) {
+        style = {
+          box: 'flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs transition-colors',
+          icon: 'w-3.5 h-3.5 text-amber-400 shrink-0',
+          text: 'font-mono font-bold text-amber-300'
+        };
+      } else {
+        style = {
+          box: 'flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs transition-colors',
+          icon: 'w-3.5 h-3.5 text-emerald-400 shrink-0',
+          text: 'font-mono font-bold text-emerald-300'
+        };
+      }
+      box.className = style.box;
+      icon.setAttribute('class', style.icon);
+      text.className = style.text;
+    }
+
+    function formatCountdown(ms) {
+      if (ms <= 0) return '0日 00:00:00';
+      const totalSec = Math.floor(ms / 1000);
+      const days = Math.floor(totalSec / 86400);
+      const hrs = String(Math.floor((totalSec % 86400) / 3600)).padStart(2, '0');
+      const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+      const secs = String(totalSec % 60).padStart(2, '0');
+      return `${days}日 ${hrs}:${mins}:${secs}`;
+    }
+
+    function updateCountdowns() {
+      const jst = getJstNow();
+
+      // 次の木曜0時
+      const dayOfWeek = jst.getDay();
+      const daysUntilThu = (4 - dayOfWeek + 7) % 7 || 7;
+      const nextThu = new Date(jst);
+      nextThu.setDate(jst.getDate() + daysUntilThu);
+      nextThu.setHours(0, 0, 0, 0);
+      const weeklyRemain = nextThu.getTime() - jst.getTime();
+
+      // 次の毎月1日0時
+      const nextMonth = new Date(jst.getFullYear(), jst.getMonth() + 1, 1, 0, 0, 0, 0);
+      const monthlyRemain = nextMonth.getTime() - jst.getTime();
+
+      const wEl = document.getElementById('weeklyCountdown');
+      const mEl = document.getElementById('monthlyCountdown');
+      if (wEl) wEl.textContent = formatCountdown(weeklyRemain);
+      if (mEl) mEl.textContent = formatCountdown(monthlyRemain);
+
+      applyTimerColor('weeklyResetBox', 'weeklyResetIcon', 'weeklyCountdown', weeklyRemain);
+      applyTimerColor('monthlyResetBox', 'monthlyResetIcon', 'monthlyCountdown', monthlyRemain);
+    }
+
+    // =========================================================================
+    // 4. 共通ユーティリティ・計算ヘルパー
+    // =========================================================================
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const el = document.createElement('div');
+      const color = type === 'error'
+        ? 'bg-rose-950/95 border-rose-500/50 text-rose-200'
+        : 'bg-slate-900/95 border-emerald-500/40 text-emerald-200';
+      el.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl border shadow-xl text-xs font-semibold flex items-center gap-2 ${color}`;
+      el.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      refreshIcons();
+      setTimeout(() => el.remove(), 2800);
+    }
+
+    function openModal(title, bodyHtml) {
+      const backdrop = document.getElementById('modalBackdrop');
+      const titleEl = document.getElementById('modalTitle');
+      const bodyEl = document.getElementById('modalBody');
+      if (!backdrop || !titleEl || !bodyEl) return;
+      titleEl.innerHTML = title;
+      bodyEl.innerHTML = bodyHtml;
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+      refreshIcons();
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modalBackdrop');
+      if (!backdrop) return;
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatMeso(num) {
+      const n = Number(num) || 0;
+      if (n >= 100000000) return `${(n / 100000000).toFixed(2).replace(/\.00$/, '')}億`;
+      if (n >= 10000) return `${Math.round(n / 10000).toLocaleString()}万`;
+      return n.toLocaleString();
+    }
+
+    function isSeasonBoss(boss) {
+      return Boolean(boss && boss.isSeason);
+    }
+
+    function getBossById(bossId) {
+      return state.bossMaster.find(b => b.id === bossId) || null;
+    }
+
+    function getBossMeta(boss) {
+      if (!boss) return { groupName: '', difficulty: 'N' };
+      return {
+        groupName: boss.groupName || boss.name || '',
+        difficulty: boss.difficulty || 'N'
+      };
+    }
+
+    function getBossPrice(boss, server = 'main') {
+      if (!boss) return 0;
+      return server === 'challenger'
+        ? (Number(boss.challengerPrice ?? boss.mainPrice) || 0)
+        : (Number(boss.mainPrice) || 0);
+    }
+
+    function getSplitPrice(boss, server = 'main', partySize = 1) {
+      const size = Math.max(1, Number(partySize) || 1);
+      return Math.floor(getBossPrice(boss, server) / size);
+    }
+
+    function getDiffBadgeStyle(diff, cleared = false) {
+      if (cleared) return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+      switch (diff) {
+        case 'E': return 'bg-slate-700/60 text-slate-300 border-slate-600';
+        case 'N': return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+        case 'H': return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+        case 'C': return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+        case 'EX': return 'bg-purple-500/20 text-purple-300 border-purple-500/40';
+        default: return 'bg-slate-700/60 text-slate-300 border-slate-600';
+      }
+    }
+
+    function getDiffButtonStyle(diff, isSelected = false) {
+      if (isSelected) {
+        switch (diff) {
+          case 'C': return 'bg-amber-500 text-slate-950 border-amber-400';
+          case 'H': return 'bg-rose-500 text-white border-rose-400';
+          case 'N': return 'bg-sky-500 text-slate-950 border-sky-400';
+          case 'EX': return 'bg-purple-500 text-white border-purple-400';
+          default: return 'bg-slate-200 text-slate-950 border-white';
+        }
+      }
+      switch (diff) {
+        case 'C': return 'bg-slate-900/90 border-amber-500/40 text-amber-300 hover:bg-amber-500/15';
+        case 'H': return 'bg-slate-900/90 border-rose-500/40 text-rose-300 hover:bg-rose-500/15';
+        case 'N': return 'bg-slate-900/90 border-sky-500/40 text-sky-300 hover:bg-sky-500/15';
+        case 'EX': return 'bg-slate-900/90 border-purple-500/40 text-purple-300 hover:bg-purple-500/15';
+        default: return 'bg-slate-900/90 border-slate-600 text-slate-300 hover:bg-slate-800';
+      }
+    }
+
+    function getCycleBadge(boss) {
+      if (isSeasonBoss(boss)) {
+        return '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">シーズン</span>';
+      }
+      if (boss.cycle === 'monthly') {
+        return '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30">月ボス</span>';
+      }
+      if (boss.cycle === 'daily') {
+        return '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-700/50 text-slate-300 border border-slate-600">日ボス</span>';
+      }
+      return '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">週ボス</span>';
+    }
+
+    function isBossCleared(clearedMap, boss, occurrence = 1) {
+      if (!clearedMap || !boss) return false;
+      const keys = getCurrentCycleKeys();
+      const mapKey = occurrence === 2 ? `${boss.id}_2` : boss.id;
+      const val = clearedMap[mapKey];
+      if (!val) return false;
+      if (boss.cycle === 'daily') return val === keys.dailyKey;
+      if (boss.cycle === 'monthly') return val === keys.monthlyKey;
+      return val === keys.weeklyKey;
+    }
+
+    function calcCharacterStats(char) {
+      const entries = Array.isArray(char.bosses) ? char.bosses : [];
+      let weeklyCount = 0;
+      let totalWeeklyMeso = 0;
+      let clearedWeeklyMeso = 0;
+      let totalMonthlyMeso = 0;
+      let clearedMonthlyMeso = 0;
+      let remainingCount = 0;
+
+      entries.forEach(entry => {
+        const boss = getBossById(entry.bossId);
+        if (!boss) return;
+        const split = getSplitPrice(boss, char.server || 'main', entry.partySize || 1);
+        const times = (boss.cycle === 'weekly' && !isSeasonBoss(boss) && entry.reset) ? 2 : 1;
+
+        for (let occ = 1; occ <= times; occ++) {
+          const cleared = isBossCleared(char.cleared, boss, occ);
+          if (boss.cycle === 'weekly' && !isSeasonBoss(boss)) {
+            weeklyCount++;
+            totalWeeklyMeso += split;
+            if (cleared) clearedWeeklyMeso += split;
+            else remainingCount++;
+          } else if (isSeasonBoss(boss)) {
+            totalWeeklyMeso += split;
+            if (cleared) clearedWeeklyMeso += split;
+            else remainingCount++;
+          } else if (boss.cycle === 'monthly') {
+            totalMonthlyMeso += split;
+            if (cleared) clearedMonthlyMeso += split;
+            else remainingCount++;
+          } else if (boss.cycle === 'daily' && !cleared) {
+            remainingCount++;
+          }
+        }
+      });
+
+      return { weeklyCount, totalWeeklyMeso, clearedWeeklyMeso, totalMonthlyMeso, clearedMonthlyMeso, remainingCount };
+    }
+
+    function calcUserTotals(userId) {
+      const chars = state.characters.filter(c => c.userId === userId);
+      let totalMeso = 0;
+      let clearedMeso = 0;
+      let mainTotalMeso = 0;
+      let mainClearedMeso = 0;
+      let challengerTotalMeso = 0;
+      let challengerClearedMeso = 0;
+      let totalMonthlyMeso = 0;
+      let clearedMonthlyMeso = 0;
+      let totalWeeklyCrystals = 0;
+      chars.forEach(c => {
+        const st = calcCharacterStats(c);
+        totalMeso += st.totalWeeklyMeso;
+        clearedMeso += st.clearedWeeklyMeso;
+        totalMonthlyMeso += st.totalMonthlyMeso;
+        clearedMonthlyMeso += st.clearedMonthlyMeso;
+        if (c.server === 'challenger') {
+          challengerTotalMeso += st.totalWeeklyMeso;
+          challengerClearedMeso += st.clearedWeeklyMeso;
+        } else {
+          mainTotalMeso += st.totalWeeklyMeso;
+          mainClearedMeso += st.clearedWeeklyMeso;
+        }
+        totalWeeklyCrystals += st.weeklyCount;
+      });
+      return {
+        totalMeso,
+        clearedMeso,
+        mainTotalMeso,
+        mainClearedMeso,
+        challengerTotalMeso,
+        challengerClearedMeso,
+        totalMonthlyMeso,
+        clearedMonthlyMeso,
+        totalWeeklyCrystals,
+        charCount: chars.length
+      };
+    }
+
+    function confirmDelete(title, message, actionCode) {
+      openModal(
+        `<i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400"></i> ${escapeHtml(title)}`,
+        `
+          <p class="text-sm text-slate-300 mb-5">${escapeHtml(message)}</p>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">キャンセル</button>
+            <button type="button" onclick="${actionCode}; closeModal();" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">削除する</button>
+          </div>
+        `
+      );
+    }
+
+    // =========================================================================
+    // 5. データ永続化（LocalStorage + Firebase Firestore 自動切り替え）
+    // =========================================================================
+    function saveLocal() {
+      try {
+        const payload = {
+          appTitle: state.appTitle,
+          adminPassword: state.adminPassword,
+          bossMaster: state.bossMaster,
+          users: state.users,
+          characters: state.characters,
+          parties: state.parties
+        };
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
+      } catch (e) {
+        console.warn('LocalStorage save failed:', e);
+      }
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (parsed.appTitle) state.appTitle = parsed.appTitle;
+        if (parsed.adminPassword) state.adminPassword = parsed.adminPassword;
+        if (Array.isArray(parsed.bossMaster) && parsed.bossMaster.length > 0) state.bossMaster = parsed.bossMaster;
+        if (Array.isArray(parsed.users)) state.users = parsed.users;
+        if (Array.isArray(parsed.characters)) state.characters = parsed.characters;
+        if (Array.isArray(parsed.parties)) state.parties = parsed.parties;
+        return true;
+      } catch (e) {
+        console.warn('LocalStorage load failed:', e);
+        return false;
+      }
+    }
+
+    function mergeMissingPresets() {
+      const existingIds = new Set(state.bossMaster.map(b => b.id));
+      let added = 0;
+      DEFAULT_BOSS_MASTER.forEach(preset => {
+        if (!existingIds.has(preset.id)) {
+          state.bossMaster.push({ ...preset });
+          added++;
+        }
+      });
+      if (added > 0) saveLocal();
+    }
+
+    async function dbSet(colName, id, data) {
+      const idx = state[colName].findIndex(x => x.id === id);
+      const item = { ...data, id };
+      if (idx >= 0) state[colName][idx] = item;
+      else state[colName].push(item);
+      saveLocal();
+      scheduleRender();
+
+      if (state.useFirestore && state.db) {
+        await setDoc(doc(state.db, 'artifacts', state.appId, 'public', 'data', colName, id), item);
+      }
+    }
+
+    async function dbUpdate(colName, id, patch) {
+      const idx = state[colName].findIndex(x => x.id === id);
+      if (idx >= 0) {
+        state[colName][idx] = { ...state[colName][idx], ...patch };
+      }
+      saveLocal();
+      scheduleRender();
+
+      if (state.useFirestore && state.db) {
+        const docRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', colName, id);
+        try {
+          await updateDoc(docRef, patch);
+        } catch (err) {
+          const existingItem = idx >= 0 ? state[colName][idx] : { id, ...patch };
+          try {
+            await setDoc(docRef, { ...existingItem, ...patch, id }, { merge: true });
+          } catch (setErr) {
+            console.warn(`Firestore sync failed (${colName}/${id}):`, setErr);
+          }
+        }
+      }
+    }
+
+    async function dbDelete(colName, id) {
+      state[colName] = state[colName].filter(x => x.id !== id);
+      saveLocal();
+      scheduleRender();
+
+      if (state.useFirestore && state.db) {
+        try {
+          await deleteDoc(doc(state.db, 'artifacts', state.appId, 'public', 'data', colName, id));
+        } catch (err) {
+          console.warn(`Firestore delete failed (${colName}/${id}):`, err);
+        }
+      }
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      if (tab === 'users') {
+        state.selectedUserId = null;
+      }
+      ['parties', 'users', 'master'].forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const btn = document.getElementById(`tab-${t}`);
+        const active = t === tab;
+        if (view) view.classList.toggle('hidden', !active);
+        if (btn) {
+          btn.className = active
+            ? 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 whitespace-nowrap bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+            : 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 whitespace-nowrap text-slate-300 hover:bg-slate-800/80';
+        }
+      });
+      renderAll();
+    }
+
+    // タイトル・管理者モードUIとメタ設定の反映・保存
+    function renderAppTitle() {
+      const titleText = document.getElementById('appTitleText');
+      if (titleText) {
+        titleText.textContent = state.appTitle || 'もぐもぐ団 ボス管理シート';
+      }
+      document.title = state.appTitle || 'もぐもぐ団 ボス管理シート';
+
+      const editTitleBtn = document.getElementById('editTitleBtn');
+      if (editTitleBtn) {
+        editTitleBtn.classList.toggle('hidden', !state.isAdmin);
+      }
+
+      const adminBtn = document.getElementById('adminModeBtn');
+      if (adminBtn) {
+        if (state.isAdmin) {
+          adminBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition flex items-center gap-1.5';
+          adminBtn.innerHTML = `<i data-lucide="unlock" class="w-3.5 h-3.5"></i><span>管理者モード</span>`;
+        } else {
+          adminBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition flex items-center gap-1.5';
+          adminBtn.innerHTML = `<i data-lucide="lock" class="w-3.5 h-3.5"></i><span>編集ロック中</span>`;
+        }
+      }
+    }
+
+    async function saveMetaSetting(patch) {
+      if (patch && typeof patch === 'object') {
+        if (patch.appTitle) state.appTitle = patch.appTitle;
+        if (patch.adminPassword) state.adminPassword = patch.adminPassword;
+      }
+      saveLocal();
+      renderAppTitle();
+      refreshIcons();
+
+      if (state.useFirestore && state.db && patch) {
+        try {
+          const metaRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'settings', 'meta');
+          await setDoc(metaRef, patch, { merge: true });
+        } catch (err) {
+          console.warn('Meta settings sync failed:', err);
+        }
+      }
+    }
+
+    function openTitleModal() {
+      if (!state.isAdmin) return;
+      openModal(
+        `<i data-lucide="pencil" class="w-4 h-4 text-amber-400"></i> タイトルを編集`,
+        `
+          <form onsubmit="submitTitleModal(event)" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1.5">シートタイトル</label>
+              <input type="text" id="titleInputField" value="${escapeHtml(state.appTitle)}" required
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
+            </div>
+            <div class="flex justify-end gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">キャンセル</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">保存する</button>
+            </div>
+          </form>
+        `
+      );
+    }
+
+    async function submitTitleModal(e) {
+      e.preventDefault();
+      const val = document.getElementById('titleInputField')?.value.trim();
+      if (!val) return;
+      await saveMetaSetting({ appTitle: val });
+      closeModal();
+      showToast('タイトルを更新しました');
+    }
+
+    function openAdminModal() {
+      if (state.isAdmin) {
+        openModal(
+          `<i data-lucide="unlock" class="w-4 h-4 text-amber-400"></i> 管理者モード設定`,
+          `
+            <div class="space-y-4">
+              <p class="text-xs text-slate-300">現在 <span class="text-amber-300 font-bold">管理者モード</span> です。タイトル・結晶代・ボス並び替えが編集できます。</p>
+              <div class="space-y-2 pt-2 border-t border-slate-800">
+                <label class="block text-xs font-semibold text-slate-300">データバックアップ・復元（JSON）</label>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" onclick="exportBackupJson()" class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-bold flex items-center gap-1.5 transition">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    バックアップ保存
+                  </button>
+                  <label class="px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                    JSONから復元
+                    <input type="file" accept=".json" onchange="importBackupJson(event)" class="hidden">
+                  </label>
+                </div>
+                <p class="text-[11px] text-slate-400">※ 現在のユーザ・キャラ・PT・結晶代をすべて1つのファイルに保存します。</p>
+              </div>
+              <form onsubmit="changeAdminPassword(event)" class="space-y-3 pt-2 border-t border-slate-800">
+                <label class="block text-xs font-semibold text-slate-300">新しいパスワードに変更</label>
+                <div class="flex gap-2">
+                  <input type="password" id="newAdminPwInput" placeholder="新しいパスワード" required
+                    class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                  <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold">変更</button>
+                </div>
+              </form>
+              <div class="flex justify-between items-center pt-3 border-t border-slate-800">
+                <button type="button" onclick="lockAdminMode()" class="px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold">編集ロックに戻す</button>
+                <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">閉じる</button>
+              </div>
+            </div>
+          `
+        );
+      } else {
+        openModal(
+          `<i data-lucide="lock" class="w-4 h-4 text-amber-400"></i> 管理者モードへ切り替え`,
+          `
+            <form onsubmit="unlockAdminMode(event)" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5">パスワード</label>
+                <input type="password" id="adminPwInput" placeholder="パスワードを入力" required autofocus
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
+              </div>
+              <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">キャンセル</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">ロック解除</button>
+              </div>
+            </form>
+          `
+        );
+      }
+    }
+
+    function unlockAdminMode(e) {
+      e.preventDefault();
+      const input = document.getElementById('adminPwInput')?.value || '';
+      if (input === (state.adminPassword || 'maple')) {
+        state.isAdmin = true;
+        closeModal();
+        renderAll();
+        showToast('管理者モードを解除しました');
+      } else {
+        showToast('パスワードが違います', 'error');
+      }
+    }
+
+    async function changeAdminPassword(e) {
+      e.preventDefault();
+      const pw = document.getElementById('newAdminPwInput')?.value.trim();
+      if (!pw) return;
+      await saveMetaSetting({ adminPassword: pw });
+      closeModal();
+      showToast('パスワードを変更しました');
+    }
+
+    function lockAdminMode() {
+      state.isAdmin = false;
+      selectedBossIds.clear();
+      closeModal();
+      renderAll();
+      showToast('編集ロック状態に戻しました');
+    }
+
+    function exportBackupJson() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        appTitle: state.appTitle,
+        bossMaster: state.bossMaster,
+        users: state.users,
+        characters: state.characters,
+        parties: state.parties
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const jst = getJstNow();
+      const stamp = `${jst.getFullYear()}${String(jst.getMonth() + 1).padStart(2, '0')}${String(jst.getDate()).padStart(2, '0')}_${String(jst.getHours()).padStart(2, '0')}${String(jst.getMinutes()).padStart(2, '0')}`;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `maple_boss_backup_${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('バックアップファイルをダウンロードしました');
+    }
+
+    function importBackupJson(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (data.appTitle) await saveMetaSetting({ appTitle: data.appTitle });
+          if (Array.isArray(data.bossMaster)) {
+            for (const b of data.bossMaster) await dbSet('bossMaster', b.id, b);
+          }
+          if (Array.isArray(data.users)) {
+            for (const u of data.users) await dbSet('users', u.id, u);
+          }
+          if (Array.isArray(data.characters)) {
+            for (const c of data.characters) await dbSet('characters', c.id, c);
+          }
+          if (Array.isArray(data.parties)) {
+            for (const p of data.parties) await dbSet('parties', p.id, p);
+          }
+          closeModal();
+          renderAll();
+          showToast('バックアップからデータを復元しました');
+        } catch (err) {
+          console.error(err);
+          showToast('JSONファイルの読み込みに失敗しました', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 7. ギルドPT一覧タブ
+    // =========================================================================
+    function getPartyBossIds(p) {
+      if (Array.isArray(p.bossIds) && p.bossIds.length > 0) return p.bossIds;
+      return p.bossId ? [p.bossId] : [];
+    }
+
+    function isPartyAllCleared(p) {
+      const bossIds = getPartyBossIds(p);
+      if (bossIds.length === 0) return false;
+      return bossIds.every(bid => {
+        const b = getBossById(bid);
+        return b ? isBossCleared(p.cleared, b) : false;
+      });
+    }
+
+    function renderParties() {
+      const container = document.getElementById('partyListContainer');
+      const summaryBar = document.getElementById('partySummaryBar');
+      if (!container || !summaryBar) return;
+
+      const search = (document.getElementById('partySearchInput')?.value || '').trim().toLowerCase();
+      const serverFilter = document.getElementById('partyServerFilter')?.value || 'all';
+      const statusFilter = document.getElementById('partyStatusFilter')?.value || 'all';
+
+      let totalParties = state.parties.length;
+      let clearedParties = 0;
+
+      const filtered = state.parties.filter(p => {
+        const bossIds = getPartyBossIds(p);
+        const bosses = bossIds.map(bid => getBossById(bid)).filter(Boolean);
+        const cleared = isPartyAllCleared(p);
+        if (cleared) clearedParties++;
+
+        if (serverFilter !== 'all' && (p.server || 'main') !== serverFilter) return false;
+        if (statusFilter === 'incomplete' && cleared) return false;
+        if (statusFilter === 'complete' && !cleared) return false;
+
+        if (search) {
+          const memberNames = (p.memberCharIds || []).map(cid => {
+            const c = state.characters.find(x => x.id === cid);
+            return c ? c.name : '';
+          }).join(' ');
+          const guestNames = (p.guestMembers || []).join(' ');
+          const bossNames = bosses.map(b => `${b.name || ''} ${b.shortName || ''}`).join(' ');
+          const hay = `${p.name || ''} ${bossNames} ${memberNames} ${guestNames}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      summaryBar.innerHTML = `
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] text-slate-400">登録PT数</div>
+          <div class="text-lg font-extrabold text-white font-mono">${totalParties}</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] text-slate-400">討伐済み</div>
+          <div class="text-lg font-extrabold text-emerald-400 font-mono">${clearedParties}</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] text-slate-400">未討伐</div>
+          <div class="text-lg font-extrabold text-amber-400 font-mono">${Math.max(0, totalParties - clearedParties)}</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] text-slate-400">登録キャラ数</div>
+          <div class="text-lg font-extrabold text-indigo-300 font-mono">${state.characters.length}</div>
+        </div>
+      `;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-8 text-center text-sm text-slate-400">表示できるPTがありません。「新規PTを作成」から登録してください。</div>`;
+        return;
+      }
+
+      const renderPartyCard = (p) => {
+        const bossIds = getPartyBossIds(p);
+        const bosses = bossIds.map(bid => getBossById(bid)).filter(Boolean);
+        const members = (p.memberCharIds || []).map(cid => state.characters.find(c => c.id === cid)).filter(Boolean);
+        const guests = Array.isArray(p.guestMembers) ? p.guestMembers : [];
+        const partySize = Math.max(1, members.length + guests.length);
+        const allCleared = isPartyAllCleared(p);
+        const totalSplitMeso = bosses.reduce((sum, b) => sum + getSplitPrice(b, p.server || 'main', partySize), 0);
+
+        const bossBadgesHtml = bosses.map(b => {
+          const cleared = isBossCleared(p.cleared, b);
+          const meta = getBossMeta(b);
+          return `
+            <button type="button" onclick="togglePartyCleared('${p.id}', '${b.id}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-bold transition ${cleared ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : getDiffBadgeStyle(meta.difficulty, false)}">
+              <span>${escapeHtml(b.shortName || b.name)}</span>
+              ${cleared ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}
+            </button>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-slate-900/80 border ${allCleared ? 'border-emerald-500/35 bg-emerald-950/10' : 'border-slate-800'} rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition">
+            <div class="flex items-center gap-3 min-w-0">
+              <button type="button" onclick="togglePartyCleared('${p.id}')" title="全ボス一括切り替え" class="w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 transition ${allCleared ? 'bg-emerald-500 border-emerald-400 text-slate-950' : 'bg-slate-950 border-slate-600 text-transparent hover:border-amber-400'}">
+                <i data-lucide="check" class="w-4 h-4"></i>
+              </button>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-bold text-sm text-white truncate mr-1">${escapeHtml(p.name || '無題のPT')}</span>
+                  <span class="text-[11px] px-1.5 py-0.5 rounded ${p.server === 'challenger' ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30' : 'bg-slate-800 text-slate-300'}">${p.server === 'challenger' ? 'チャレ鯖' : '本鯖'}</span>
+                  <span class="text-xs font-mono text-amber-300">${formatMeso(totalSplitMeso)}/人</span>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap mt-1.5">
+                  ${bossBadgesHtml || '<span class="text-[11px] text-slate-500">ボス未設定</span>'}
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap mt-1.5">
+                  ${members.map(m => `<span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-950 border border-slate-700/80 text-slate-300">${escapeHtml(m.name)}${m.job ? ` (${escapeHtml(m.job)})` : ''}</span>`).join('')}
+                  ${guests.map(g => `<span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-900/90 border border-dashed border-slate-600 text-slate-300">${escapeHtml(g)} <span class="text-[10px] text-slate-500">(外部)</span></span>`).join('')}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 self-end sm:self-center shrink-0">
+              <button type="button" onclick="openPartyModal('${p.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-slate-800 transition" title="編集"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+              <button type="button" onclick="confirmDelete('PTを削除', '「${escapeHtml(p.name)}」を削除しますか？', 'deleteParty(\\'${p.id}\\')')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition" title="削除"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            </div>
+          </div>
+        `;
+      };
+
+      // 未討伐のPTを上に、全て討伐済みのPTを下に並べる
+      const sortByCleared = (a, b) => Number(isPartyAllCleared(a)) - Number(isPartyAllCleared(b));
+      const challengerParties = filtered.filter(p => p.server === 'challenger').sort(sortByCleared);
+      const mainParties = filtered.filter(p => p.server !== 'challenger').sort(sortByCleared);
+
+      let partiesHtml = '';
+      if (challengerParties.length > 0) {
+        partiesHtml += `
+          <div class="space-y-2">
+            <div class="flex items-center gap-2 px-1">
+              <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+              <h3 class="text-xs font-bold text-cyan-300 tracking-wider">チャレ鯖 PT (${challengerParties.length})</h3>
+            </div>
+            <div class="space-y-2">${challengerParties.map(renderPartyCard).join('')}</div>
+          </div>
+        `;
+      }
+      if (mainParties.length > 0) {
+        partiesHtml += `
+          <div class="space-y-2 ${challengerParties.length > 0 ? 'pt-2' : ''}">
+            <div class="flex items-center gap-2 px-1">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <h3 class="text-xs font-bold text-slate-300 tracking-wider">本鯖 PT (${mainParties.length})</h3>
+            </div>
+            <div class="space-y-2">${mainParties.map(renderPartyCard).join('')}</div>
+          </div>
+        `;
+      }
+      container.innerHTML = partiesHtml;
+    }
+
+    async function togglePartyCleared(partyId, targetBossId = null) {
+      const p = state.parties.find(x => x.id === partyId);
+      if (!p) return;
+      const keys = getCurrentCycleKeys();
+      const cleared = { ...(p.cleared || {}) };
+      const updates = [];
+
+      if (targetBossId) {
+        const boss = getBossById(targetBossId);
+        if (!boss) return;
+        const key = boss.cycle === 'daily' ? keys.dailyKey : (boss.cycle === 'monthly' ? keys.monthlyKey : keys.weeklyKey);
+        const willClear = cleared[boss.id] !== key;
+        if (willClear) cleared[boss.id] = key;
+        else delete cleared[boss.id];
+        updates.push({ bossId: boss.id, key, willClear });
+      } else {
+        const bossIds = getPartyBossIds(p);
+        const allCleared = isPartyAllCleared(p);
+        const willClear = !allCleared;
+        bossIds.forEach(bid => {
+          const boss = getBossById(bid);
+          if (!boss) return;
+          const key = boss.cycle === 'daily' ? keys.dailyKey : (boss.cycle === 'monthly' ? keys.monthlyKey : keys.weeklyKey);
+          if (willClear) cleared[boss.id] = key;
+          else delete cleared[boss.id];
+          updates.push({ bossId: boss.id, key, willClear });
+        });
+      }
+
+      await dbUpdate('parties', partyId, { cleared });
+
+      // 参加メンバーのキャラクター管理側にも討伐状況を反映
+      const memberCharIds = Array.isArray(p.memberCharIds) ? p.memberCharIds : [];
+      for (const charId of memberCharIds) {
+        const char = state.characters.find(c => c.id === charId);
+        if (!char) continue;
+        const charCleared = { ...(char.cleared || {}) };
+        updates.forEach(({ bossId, key, willClear }) => {
+          if (willClear) charCleared[bossId] = key;
+          else delete charCleared[bossId];
+        });
+        await dbUpdate('characters', charId, { cleared: charCleared });
+      }
+    }
+
+    async function deleteParty(partyId) {
+      await dbDelete('parties', partyId);
+      showToast('PTを削除しました');
+    }
+
+    function openPartyModal(partyId = null) {
+      const existing = partyId ? state.parties.find(p => p.id === partyId) : null;
+      const existingBossIds = existing ? getPartyBossIds(existing) : [];
+      const hasMonthly = existingBossIds.some(bid => {
+        const b = getBossById(bid);
+        return b && b.cycle === 'monthly';
+      });
+      const existingMemberCharIds = existing ? [...(existing.memberCharIds || [])] : [];
+      const existingUserIds = Array.from(new Set(
+        existingMemberCharIds
+          .map(cid => state.characters.find(c => c.id === cid)?.userId)
+          .filter(Boolean)
+      ));
+
+      modalPartyState = {
+        id: existing ? existing.id : `pt_${Date.now()}`,
+        name: existing ? existing.name : '',
+        server: existing ? (existing.server || 'main') : 'main',
+        cycle: hasMonthly ? 'monthly' : 'weekly',
+        bossIds: [...existingBossIds].filter(bid => {
+          const b = getBossById(bid);
+          return b && !isSeasonBoss(b) && b.cycle === (hasMonthly ? 'monthly' : 'weekly');
+        }),
+        selectedUserIds: existingUserIds,
+        memberCharIds: existingMemberCharIds,
+        guestMembers: existing && Array.isArray(existing.guestMembers) ? [...existing.guestMembers] : []
+      };
+
+      openModal(
+        `<i data-lucide="shield" class="w-4 h-4 text-amber-400"></i> ${existing ? 'PTを編集' : '新規PTを作成'}`,
+        `
+          <form onsubmit="submitPartyModal(event)" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="sm:col-span-1">
+                <label class="block text-xs font-semibold text-slate-300 mb-1">PT名</label>
+                <input type="text" id="partyNameInput" value="${escapeHtml(modalPartyState.name)}" placeholder="例: 木曜22時Hセレン" required
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">サーバ</label>
+                <select id="partyServerSelect" onchange="changePartyModalServer(this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                  <option value="main" ${modalPartyState.server === 'main' ? 'selected' : ''}>本鯖</option>
+                  <option value="challenger" ${modalPartyState.server === 'challenger' ? 'selected' : ''}>チャレ鯖</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">周期</label>
+                <select id="partyCycleSelect" onchange="changePartyModalCycle(this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                  <option value="weekly" ${modalPartyState.cycle === 'weekly' ? 'selected' : ''}>週ボス</option>
+                  <option value="monthly" ${modalPartyState.cycle === 'monthly' ? 'selected' : ''}>月ボス（暗黒）</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1.5">対象ボス（複数選択可・シーズンボス除外）</label>
+              <div id="partyBossSelectorList" class="space-y-1.5 max-h-48 overflow-y-auto pr-1"></div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1.5">参加メンバー（1ユーザにつき1キャラまで選択可）</label>
+              <div id="partyMemberSelectorList" class="space-y-2.5"></div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1.5">登録外メンバー（野良・助っ人など）</label>
+              <div class="flex gap-2">
+                <input type="text" id="partyGuestInput" placeholder="キャラ名やメモを入力 (例: 野良ビショ)"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();addPartyGuestMember();}"
+                  class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                <button type="button" onclick="addPartyGuestMember()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold shrink-0 transition">追加</button>
+              </div>
+              <div id="partyGuestList" class="flex flex-wrap gap-1.5 mt-2"></div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">キャンセル</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">保存する</button>
+            </div>
+          </form>
+        `
+      );
+      renderPartyBossSelector();
+      renderPartyMemberSelector();
+      renderPartyGuestList();
+    }
+
+    function renderPartyGuestList() {
+      const container = document.getElementById('partyGuestList');
+      if (!container || !modalPartyState) return;
+      if (modalPartyState.guestMembers.length === 0) {
+        container.innerHTML = '';
+        return;
+      }
+      container.innerHTML = modalPartyState.guestMembers.map((g, idx) => `
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-950 border border-dashed border-slate-600 text-xs text-slate-200">
+          <span>${escapeHtml(g)}</span>
+          <button type="button" onclick="removePartyGuestMember(${idx})" class="text-slate-400 hover:text-rose-400 transition" title="削除">
+            <i data-lucide="x" class="w-3 h-3"></i>
+          </button>
+        </span>
+      `).join('');
+      refreshIcons();
+    }
+
+    function addPartyGuestMember() {
+      if (!modalPartyState) return;
+      const input = document.getElementById('partyGuestInput');
+      const name = input?.value.trim();
+      if (!name) return;
+      modalPartyState.guestMembers.push(name);
+      input.value = '';
+      renderPartyGuestList();
+    }
+
+    function removePartyGuestMember(idx) {
+      if (!modalPartyState) return;
+      modalPartyState.guestMembers.splice(idx, 1);
+      renderPartyGuestList();
+    }
+
+    function renderPartyMemberSelector() {
+      const container = document.getElementById('partyMemberSelectorList');
+      if (!container || !modalPartyState) return;
+
+      if (state.users.length === 0) {
+        container.innerHTML = '<p class="text-xs text-slate-500 py-2">先にユーザ・キャラを登録してください</p>';
+        return;
+      }
+
+      // 上段：小さいボックスでユーザをズラーっと並べる
+      const userBoxes = state.users.map(u => {
+        const isSelected = modalPartyState.selectedUserIds.includes(u.id);
+        return `
+          <button type="button" onclick="togglePartyUserSelect('${u.id}')"
+            class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center gap-1.5 ${isSelected ? 'bg-amber-500/20 border-amber-500 text-amber-200' : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200'}">
+            <span class="w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${isSelected ? 'bg-amber-500 border-amber-400 text-slate-950' : 'border-slate-600 bg-slate-900 text-transparent'}">
+              <i data-lucide="check" class="w-2.5 h-2.5"></i>
+            </span>
+            <span class="truncate max-w-[110px]">${escapeHtml(u.name)}</span>
+          </button>
+        `;
+      }).join('');
+
+      // 下段：チェックしたユーザのキャラ選択プルダウン
+      const selectedUsers = state.users.filter(u => modalPartyState.selectedUserIds.includes(u.id));
+      const targetServer = modalPartyState.server || 'main';
+      const selectedRows = selectedUsers.map(u => {
+        const userChars = state.characters.filter(c => c.userId === u.id && (c.server || 'main') === targetServer);
+        const selectedChar = userChars.find(c => modalPartyState.memberCharIds.includes(c.id)) || null;
+        const options = userChars.map(c => {
+          const serverLabel = c.server === 'challenger' ? 'チャレ鯖' : '本鯖';
+          const info = [c.job, c.level ? `Lv.${c.level}` : '', serverLabel].filter(Boolean).join(' / ');
+          return `<option value="${c.id}" ${selectedChar && selectedChar.id === c.id ? 'selected' : ''}>${escapeHtml(c.name)} (${escapeHtml(info)})</option>`;
+        }).join('');
+
+        return `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-amber-500/40">
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="user" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
+              <span class="text-xs font-bold text-white truncate">${escapeHtml(u.name)}</span>
+            </div>
+            ${userChars.length > 0 ? `
+              <select onchange="selectPartyUserMember('${u.id}', this.value)"
+                class="w-full sm:w-64 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+                <option value="">-- キャラを選択 --</option>
+                ${options}
+              </select>
+            ` : `<span class="text-[11px] text-slate-500">${targetServer === 'challenger' ? 'チャレ鯖' : '本鯖'}のキャラ未登録</span>`}
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-2 rounded-xl bg-slate-950/60 border border-slate-800/80">
+          ${userBoxes}
+        </div>
+        ${selectedUsers.length > 0 ? `
+          <div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+            ${selectedRows}
+          </div>
+        ` : `<p class="text-[11px] text-slate-500 px-1">上のボックスから参加するユーザを選択してください</p>`}
+      `;
+      refreshIcons();
+    }
+
+    function togglePartyUserSelect(userId) {
+      if (!modalPartyState) return;
+      const idx = modalPartyState.selectedUserIds.indexOf(userId);
+      const targetServer = modalPartyState.server || 'main';
+      const userChars = state.characters.filter(c => c.userId === userId && (c.server || 'main') === targetServer);
+      const allUserCharIds = new Set(state.characters.filter(c => c.userId === userId).map(c => c.id));
+
+      if (idx >= 0) {
+        modalPartyState.selectedUserIds.splice(idx, 1);
+        modalPartyState.memberCharIds = modalPartyState.memberCharIds.filter(id => !allUserCharIds.has(id));
+      } else {
+        modalPartyState.selectedUserIds.push(userId);
+        if (userChars.length > 0 && !modalPartyState.memberCharIds.some(id => userChars.some(uc => uc.id === id))) {
+          modalPartyState.memberCharIds.push(userChars[0].id);
+        }
+      }
+      renderPartyMemberSelector();
+    }
+
+    function changePartyModalServer(server) {
+      if (!modalPartyState) return;
+      modalPartyState.server = server === 'challenger' ? 'challenger' : 'main';
+      const validCharIds = new Set(
+        state.characters
+          .filter(c => (c.server || 'main') === modalPartyState.server)
+          .map(c => c.id)
+      );
+      modalPartyState.memberCharIds = modalPartyState.memberCharIds.filter(id => validCharIds.has(id));
+      renderPartyMemberSelector();
+    }
+
+    function selectPartyUserMember(userId, charId) {
+      if (!modalPartyState) return;
+      const userCharIds = new Set(state.characters.filter(c => c.userId === userId).map(c => c.id));
+      modalPartyState.memberCharIds = modalPartyState.memberCharIds.filter(id => !userCharIds.has(id));
+      if (charId) {
+        modalPartyState.memberCharIds.push(charId);
+      }
+      renderPartyMemberSelector();
+    }
+
+    function renderPartyBossSelector() {
+      const container = document.getElementById('partyBossSelectorList');
+      if (!container || !modalPartyState) return;
+
+      const bossGroupsMap = new Map();
+      [...state.bossMaster]
+        .filter(b => !isSeasonBoss(b) && b.cycle === modalPartyState.cycle)
+        .sort((a, b) => (a.order ?? 999) - (b.order ?? 999))
+        .forEach(b => {
+          const gKey = b.bossGroup || b.groupName || b.name;
+          const gName = b.groupName || b.name;
+          if (!bossGroupsMap.has(gKey)) {
+            bossGroupsMap.set(gKey, { name: gName, items: [] });
+          }
+          bossGroupsMap.get(gKey).items.push(b);
+        });
+
+      const bossChecks = Array.from(bossGroupsMap.values()).map(group => {
+        group.items.sort((a, b) => (DIFF_ORDER[a.difficulty] || 99) - (DIFF_ORDER[b.difficulty] || 99));
+        const diffButtons = group.items.map(b => {
+          const checked = modalPartyState.bossIds.includes(b.id);
+          const diff = b.difficulty || 'N';
+          return `
+            <button type="button" onclick="togglePartyBossDiffBtn(this, '${b.id}', '${diff}')"
+              class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition ${getDiffButtonStyle(diff, checked)}">
+              ${escapeHtml(diff)}
+            </button>
+          `;
+        }).join('');
+        return `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800">
+            <span class="text-xs font-semibold text-white truncate">${escapeHtml(group.name)}</span>
+            <div class="flex items-center gap-1 shrink-0">${diffButtons}</div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = bossChecks || '<p class="text-xs text-slate-500 py-3 text-center">該当するボスがありません</p>';
+    }
+
+    function changePartyModalCycle(cycle) {
+      if (!modalPartyState) return;
+      modalPartyState.cycle = cycle === 'monthly' ? 'monthly' : 'weekly';
+      modalPartyState.bossIds = modalPartyState.bossIds.filter(bid => {
+        const b = getBossById(bid);
+        return b && !isSeasonBoss(b) && b.cycle === modalPartyState.cycle;
+      });
+      renderPartyBossSelector();
+    }
+
+    function togglePartyBossCheck(cb) {
+      if (!modalPartyState) return;
+      const bid = cb.value;
+      if (cb.checked) {
+        if (!modalPartyState.bossIds.includes(bid)) modalPartyState.bossIds.push(bid);
+      } else {
+        modalPartyState.bossIds = modalPartyState.bossIds.filter(x => x !== bid);
+      }
+    }
+
+    function togglePartyBossDiffBtn(btn, bid, diff) {
+      if (!modalPartyState) return;
+      const idx = modalPartyState.bossIds.indexOf(bid);
+      if (idx >= 0) {
+        modalPartyState.bossIds.splice(idx, 1);
+        btn.className = `px-2.5 py-1 rounded-lg border text-[11px] font-bold transition ${getDiffButtonStyle(diff, false)}`;
+      } else {
+        modalPartyState.bossIds.push(bid);
+        btn.className = `px-2.5 py-1 rounded-lg border text-[11px] font-bold transition ${getDiffButtonStyle(diff, true)}`;
+      }
+    }
+
+    function togglePartyMemberCheck(cb) {
+      if (!modalPartyState) return;
+      const cid = cb.value;
+      if (cb.checked) {
+        if (!modalPartyState.memberCharIds.includes(cid)) modalPartyState.memberCharIds.push(cid);
+      } else {
+        modalPartyState.memberCharIds = modalPartyState.memberCharIds.filter(x => x !== cid);
+      }
+    }
+
+    async function submitPartyModal(e) {
+      e.preventDefault();
+      if (!modalPartyState) return;
+      const name = document.getElementById('partyNameInput')?.value.trim();
+      const server = document.getElementById('partyServerSelect')?.value || 'main';
+      if (!name) return;
+      if (modalPartyState.bossIds.length === 0) {
+        showToast('対象ボスを1つ以上選択してください', 'error');
+        return;
+      }
+
+      const existing = state.parties.find(p => p.id === modalPartyState.id);
+      await dbSet('parties', modalPartyState.id, {
+        name,
+        bossId: modalPartyState.bossIds[0],
+        bossIds: modalPartyState.bossIds,
+        server,
+        memberCharIds: modalPartyState.memberCharIds,
+        guestMembers: modalPartyState.guestMembers,
+        cleared: existing ? (existing.cleared || {}) : {}
+      });
+
+      // 参加メンバーのキャラ管理にPTの対象ボスが未登録なら自動追加
+      const partySize = Math.max(1, Math.min(6, modalPartyState.memberCharIds.length + modalPartyState.guestMembers.length));
+      for (const charId of modalPartyState.memberCharIds) {
+        const char = state.characters.find(c => c.id === charId);
+        if (!char) continue;
+        const currentBosses = Array.isArray(char.bosses) ? [...char.bosses] : [];
+        const existingBossIds = new Set(currentBosses.map(b => b.bossId));
+        let updated = false;
+
+        for (const bossId of modalPartyState.bossIds) {
+          if (!existingBossIds.has(bossId)) {
+            currentBosses.push({ bossId, partySize });
+            existingBossIds.add(bossId);
+            updated = true;
+          }
+        }
+
+        if (updated) {
+          await dbUpdate('characters', charId, { bosses: currentBosses });
+        }
+      }
+
+      closeModal();
+      showToast('PTを保存しました');
+    }
+
+    // =========================================================================
+    // 8. ユーザ・キャラ管理タブ
+    // =========================================================================
+    function renderUsers() {
+      const sidebar = document.getElementById('userSidebarList');
+      const detail = document.getElementById('userDetailContainer');
+      const countLabel = document.getElementById('memberCountLabel');
+      if (!sidebar || !detail) return;
+
+      const search = (document.getElementById('memberSearchInput')?.value || '').trim().toLowerCase();
+      const sortBy = document.getElementById('memberSortSelect')?.value || 'created';
+
+      let users = [...state.users];
+      if (search) {
+        users = users.filter(u => {
+          const charNames = state.characters.filter(c => c.userId === u.id).map(c => c.name).join(' ');
+          return `${u.name} ${charNames}`.toLowerCase().includes(search);
+        });
+      }
+      if (sortBy === 'name') users.sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+      else if (sortBy === 'income') users.sort((a, b) => calcUserTotals(b.id).totalMeso - calcUserTotals(a.id).totalMeso);
+
+      if (countLabel) countLabel.textContent = `(${users.length})`;
+
+      sidebar.innerHTML = users.length > 0 ? users.map(u => {
+        const totals = calcUserTotals(u.id);
+        const active = u.id === state.selectedUserId;
+        return `
+          <button type="button" onclick="selectUser('${u.id}')" class="w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center justify-between gap-2 ${active ? 'bg-amber-500/15 border-amber-500/40 text-white' : 'bg-slate-950/60 border-slate-800/80 text-slate-300 hover:bg-slate-800/60'}">
+            <div class="min-w-0">
+              <div class="text-xs font-bold truncate">${escapeHtml(u.name)}</div>
+              <div class="text-[10px] text-slate-400">${totals.charCount}キャラ / 週${totals.totalWeeklyCrystals}体</div>
+            </div>
+            <div class="text-[11px] font-mono font-bold text-amber-300 shrink-0">${formatMeso(totals.totalMeso)}</div>
+          </button>
+        `;
+      }).join('') : `<p class="text-xs text-slate-500 py-4 text-center">ユーザがいません</p>`;
+
+      const currentUser = state.users.find(u => u.id === state.selectedUserId);
+      if (!currentUser) {
+        if (users.length === 0) {
+          detail.innerHTML = `<div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-8 text-center text-sm text-slate-400">左の「ユーザ作成」ボタンからギルドメンバーを登録してください。</div>`;
+          return;
+        }
+        const grandTotals = users.reduce((acc, u) => {
+          const t = calcUserTotals(u.id);
+          acc.totalMeso += t.totalMeso;
+          acc.clearedMeso += t.clearedMeso;
+          acc.charCount += t.charCount;
+          return acc;
+        }, { totalMeso: 0, clearedMeso: 0, charCount: 0 });
+
+        detail.innerHTML = `
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+                <i data-lucide="users" class="w-5 h-5 text-amber-400"></i>
+                ギルドメンバー一覧 (${users.length}名)
+              </h2>
+              <p class="text-xs text-slate-400 mt-1">メンバーをクリックすると、キャラクターとボスの詳細管理画面が開きます。</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-xs bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2">
+              <span class="text-slate-400">総キャラ: <strong class="text-white font-mono">${grandTotals.charCount}</strong></span>
+              <span class="text-slate-700">|</span>
+              <span class="text-slate-400">全体収入予定: <strong class="text-amber-300 font-mono">${formatMeso(grandTotals.totalMeso)}</strong></span>
+              <span class="text-slate-700">|</span>
+              <span class="text-slate-400">討伐済み: <strong class="text-emerald-400 font-mono">${formatMeso(grandTotals.clearedMeso)}</strong></span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            ${users.map(u => {
+              const t = calcUserTotals(u.id);
+              const pct = t.totalMeso > 0 ? Math.min(100, Math.round((t.clearedMeso / t.totalMeso) * 100)) : 0;
+              return `
+                <button type="button" onclick="selectUser('${u.id}')" class="text-left bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/50 rounded-2xl p-4 transition group space-y-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="font-extrabold text-base text-white group-hover:text-amber-300 transition truncate">${escapeHtml(u.name)}</div>
+                      <div class="text-[11px] text-slate-400 mt-0.5">${t.charCount}キャラ / 結晶 <span class="font-mono ${t.totalWeeklyCrystals > WEEKLY_CRYSTAL_CAP ? 'text-rose-400 font-bold' : 'text-slate-300'}">${t.totalWeeklyCrystals}/${WEEKLY_CRYSTAL_CAP}</span></div>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 group-hover:text-amber-400 shrink-0 mt-1 transition"></i>
+                  </div>
+                  <div class="space-y-1.5">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="text-slate-400">週間収入</span>
+                      <span class="font-mono font-bold text-amber-300">${formatMeso(t.totalMeso)}</span>
+                    </div>
+                    ${t.totalMonthlyMeso > 0 ? `
+                    <div class="flex items-center justify-between text-[11px]">
+                      <span class="text-purple-300/80">月ボス収入</span>
+                      <span class="font-mono font-bold text-purple-300">${formatMeso(t.totalMonthlyMeso)} <span class="text-[10px] text-emerald-400 font-normal">(済 ${formatMeso(t.clearedMonthlyMeso)})</span></span>
+                    </div>
+                    ` : ''}
+                    <div class="flex items-center justify-between gap-2 text-[10px] text-slate-400">
+                      <span>本鯖: <strong class="text-slate-200 font-mono">${formatMeso(t.mainTotalMeso)}</strong></span>
+                      <span>チャレ鯖: <strong class="text-cyan-300 font-mono">${formatMeso(t.challengerTotalMeso)}</strong></span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                      <div class="h-full bg-emerald-500 transition-all" style="width: ${pct}%"></div>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>討伐済み: <strong class="text-emerald-400 font-mono">${formatMeso(t.clearedMeso)}</strong></span>
+                      <span class="font-mono">${pct}%</span>
+                    </div>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      const totals = calcUserTotals(currentUser.id);
+      const chars = state.characters.filter(c => c.userId === currentUser.id);
+      const challengerChars = chars.filter(c => c.server === 'challenger');
+      const mainChars = chars.filter(c => c.server !== 'challenger');
+
+      const renderCharCard = (c) => {
+        const st = calcCharacterStats(c);
+        const bosses = (c.bosses || []).map(e => ({ entry: e, boss: getBossById(e.bossId) })).filter(x => x.boss);
+        const monthlyBosses = bosses.filter(x => x.boss.cycle === 'monthly');
+        const seasonBosses = bosses.filter(x => isSeasonBoss(x.boss));
+        const regularBosses = bosses.filter(x => x.boss.cycle !== 'monthly' && !isSeasonBoss(x.boss));
+
+        const renderBossButtons = (list) => list.map(({ entry, boss }) => {
+          const partySize = entry.partySize || 1;
+          const split = getSplitPrice(boss, c.server || 'main', partySize);
+          const times = (boss.cycle === 'weekly' && !isSeasonBoss(boss) && entry.reset) ? 2 : 1;
+          let html = '';
+          for (let occ = 1; occ <= times; occ++) {
+            const cleared = isBossCleared(c.cleared, boss, occ);
+            const label = times === 2 ? `${boss.shortName || boss.name} (${occ})` : (boss.shortName || boss.name);
+            html += `
+              <button type="button" onclick="toggleCharBossCleared('${c.id}', '${boss.id}', ${occ})" class="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl border text-left transition ${cleared ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200' : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700'}">
+                <span class="text-[11px] font-semibold truncate">${escapeHtml(label)}</span>
+                <div class="flex items-center gap-1 shrink-0">
+                  <span class="text-[10px] px-1 py-0.5 rounded ${cleared ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-300'} font-mono">${partySize}人</span>
+                  <span class="text-[10px] font-mono ${cleared ? 'text-emerald-300' : 'text-amber-300'}">${formatMeso(split)}</span>
+                </div>
+              </button>
+            `;
+          }
+          return html;
+        }).join('');
+
+        let bossSectionsHtml = '';
+        if (bosses.length === 0) {
+          bossSectionsHtml = `<p class="text-xs text-slate-500 py-2">「ボス設定」から行くボスを選択してください</p>`;
+        } else {
+          if (regularBosses.length > 0) {
+            bossSectionsHtml += `
+              <div class="space-y-1.5">
+                ${(monthlyBosses.length > 0 || seasonBosses.length > 0) ? '<div class="text-[10px] font-bold text-slate-400 px-0.5">週ボス・日ボス</div>' : ''}
+                <div class="grid grid-cols-2 gap-1.5">${renderBossButtons(regularBosses)}</div>
+              </div>
+            `;
+          }
+          if (seasonBosses.length > 0) {
+            bossSectionsHtml += `
+              <div class="p-2 rounded-xl bg-cyan-950/20 border border-cyan-500/30 space-y-1.5">
+                <div class="text-[10px] font-bold text-cyan-300 flex items-center gap-1">
+                  <i data-lucide="sparkles" class="w-3 h-3"></i> シーズンボス
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">${renderBossButtons(seasonBosses)}</div>
+              </div>
+            `;
+          }
+          if (monthlyBosses.length > 0) {
+            bossSectionsHtml += `
+              <div class="p-2 rounded-xl bg-purple-950/20 border border-purple-500/30 space-y-1.5">
+                <div class="text-[10px] font-bold text-purple-300 flex items-center gap-1">
+                  <i data-lucide="moon" class="w-3 h-3"></i> 月ボス（暗黒）
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">${renderBossButtons(monthlyBosses)}</div>
+              </div>
+            `;
+          }
+        }
+
+        return `
+          <div class="bg-slate-900/80 border ${st.weeklyCount > WEEKLY_BOSS_LIMIT ? 'border-rose-500/60 bg-rose-950/10' : (c.server === 'challenger' ? 'border-cyan-500/30' : 'border-slate-800')} rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-bold text-sm text-white">${escapeHtml(c.name)}</span>
+                  ${c.level ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 font-mono">Lv.${escapeHtml(c.level)}</span>` : ''}
+                  ${c.job ? `<span class="text-[11px] text-slate-400">${escapeHtml(c.job)}</span>` : ''}
+                  <span class="text-[10px] px-1.5 py-0.5 rounded ${c.server === 'challenger' ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30' : 'bg-slate-800 text-slate-300'}">${c.server === 'challenger' ? 'チャレ鯖' : '本鯖'}</span>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap mt-1 text-[11px] text-slate-400 font-mono">
+                  ${c.convertedStat ? `<span class="px-1.5 py-0.5 rounded bg-slate-950 border border-slate-800 text-cyan-300">換算: ${escapeHtml(c.convertedStat)}</span>` : ''}
+                  ${c.combatPower ? `<span class="px-1.5 py-0.5 rounded bg-slate-950 border border-slate-800 text-amber-300">戦闘力: ${escapeHtml(c.combatPower)}</span>` : ''}
+                  <span class="${st.weeklyCount > WEEKLY_BOSS_LIMIT ? 'text-rose-400 font-bold' : ''}">週${st.weeklyCount}/${WEEKLY_BOSS_LIMIT}体</span>
+                  <span class="text-amber-300">${formatMeso(st.totalWeeklyMeso)}</span>
+                  ${st.totalMonthlyMeso > 0 ? `<span class="text-purple-300">月:${formatMeso(st.totalMonthlyMeso)}</span>` : ''}
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="toggleCharSoloCleared('${c.id}')" class="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold" title="1人（ソロ）設定のボスを一括でチェック／解除">ソロ一括</button>
+                <button type="button" onclick="openCharBossModal('${c.id}')" class="px-2 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 text-[11px] font-semibold">ボス設定</button>
+                <button type="button" onclick="openCharModal('${currentUser.id}', '${c.id}')" class="p-1 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-slate-800"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                <button type="button" onclick="confirmDelete('キャラを削除', '「${escapeHtml(c.name)}」を削除しますか？', 'deleteChar(\\'${c.id}\\')')" class="p-1 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+            ${st.weeklyCount > WEEKLY_BOSS_LIMIT ? `
+              <div class="px-2.5 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[11px] font-bold flex items-center gap-1.5">
+                <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-rose-400 shrink-0"></i>
+                <span>週ボスが上限（${WEEKLY_BOSS_LIMIT}体）を超えています（現在 ${st.weeklyCount}体）</span>
+              </div>
+            ` : ''}
+            <div class="space-y-2">
+              ${bossSectionsHtml}
+            </div>
+          </div>
+        `;
+      };
+
+      let charsHtml = '';
+      if (chars.length === 0) {
+        charsHtml = `<div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">キャラクターがまだ登録されていません。</div>`;
+      } else {
+        if (challengerChars.length > 0) {
+          charsHtml += `
+            <div class="space-y-2">
+              <div class="flex items-center gap-2 px-1">
+                <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                <h3 class="text-xs font-bold text-cyan-300 tracking-wider">チャレ鯖 キャラ (${challengerChars.length})</h3>
+              </div>
+              <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">${challengerChars.map(renderCharCard).join('')}</div>
+            </div>
+          `;
+        }
+        if (mainChars.length > 0) {
+          charsHtml += `
+            <div class="space-y-2">
+              <div class="flex items-center gap-2 px-1">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <h3 class="text-xs font-bold text-slate-300 tracking-wider">本鯖 キャラ (${mainChars.length})</h3>
+              </div>
+              <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">${mainChars.map(renderCharCard).join('')}</div>
+            </div>
+          `;
+        }
+      }
+
+      detail.innerHTML = `
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" onclick="selectUser(null)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1 transition" title="メンバー一覧TOPへ戻る">
+                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                一覧へ
+              </button>
+              <h2 class="text-lg font-extrabold text-white">${escapeHtml(currentUser.name)}</h2>
+              <button type="button" onclick="openUserModal('${currentUser.id}')" class="p-1 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-slate-800"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+              <button type="button" onclick="confirmDelete('ユーザを削除', '「${escapeHtml(currentUser.name)}」と所属キャラを削除しますか？', 'deleteUser(\\'${currentUser.id}\\')')" class="p-1 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+            <div class="text-xs text-slate-400 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <span>週間収入予定: <strong class="text-amber-300 font-mono">${formatMeso(totals.totalMeso)}</strong></span>
+              <span class="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-[11px]">本鯖: <strong class="text-slate-200 font-mono">${formatMeso(totals.mainTotalMeso)}</strong> <span class="text-emerald-400 font-mono">(済 ${formatMeso(totals.mainClearedMeso)})</span></span>
+              <span class="px-2 py-0.5 rounded bg-cyan-950/30 border border-cyan-500/30 text-[11px] text-cyan-200">チャレ鯖: <strong class="text-cyan-300 font-mono">${formatMeso(totals.challengerTotalMeso)}</strong> <span class="text-emerald-400 font-mono">(済 ${formatMeso(totals.challengerClearedMeso)})</span></span>
+              ${totals.totalMonthlyMeso > 0 ? `<span class="px-2 py-0.5 rounded bg-purple-950/30 border border-purple-500/30 text-[11px] text-purple-200">月ボス: <strong class="text-purple-300 font-mono">${formatMeso(totals.totalMonthlyMeso)}</strong> <span class="text-emerald-400 font-mono">(済 ${formatMeso(totals.clearedMonthlyMeso)})</span></span>` : ''}
+              <span>討伐済み合計: <strong class="text-emerald-400 font-mono">${formatMeso(totals.clearedMeso)}</strong></span>
+              <span>結晶合計: <strong class="${totals.totalWeeklyCrystals > WEEKLY_CRYSTAL_CAP ? 'text-rose-400' : 'text-slate-200'} font-mono">${totals.totalWeeklyCrystals} / ${WEEKLY_CRYSTAL_CAP}</strong></span>
+            </div>
+          </div>
+          <button type="button" onclick="openCharModal('${currentUser.id}')" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition flex items-center gap-1.5 shrink-0">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            キャラ追加
+          </button>
+        </div>
+
+        ${charsHtml}
+      `;
+    }
+
+    function selectUser(userId) {
+      state.selectedUserId = userId;
+      renderUsers();
+      refreshIcons();
+    }
+
+    function openUserModal(userId = null) {
+      const existing = userId ? state.users.find(u => u.id === userId) : null;
+      openModal(
+        `<i data-lucide="user-plus" class="w-4 h-4 text-amber-400"></i> ${existing ? 'ユーザを編集' : 'ユーザを追加'}`,
+        `
+          <form onsubmit="submitUserModal(event, '${existing ? existing.id : ''}')" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1.5">ユーザ名</label>
+              <input type="text" id="userNameInput" value="${existing ? escapeHtml(existing.name) : ''}" placeholder="例: もぐもぐ（Discord名と揃えてください）" required autofocus
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
+              <p class="text-[11px] text-slate-400 mt-1.5">※ 連絡が取りやすいよう、Discordの表示名と揃えて入力してください。</p>
+            </div>
+            <div class="flex justify-end gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">キャンセル</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">保存する</button>
+            </div>
+          </form>
+        `
+      );
+    }
+
+    async function submitUserModal(e, userId) {
+      e.preventDefault();
+      const name = document.getElementById('userNameInput')?.value.trim();
+      if (!name) return;
+      const id = userId || `usr_${Date.now()}`;
+      await dbSet('users', id, { name });
+      state.selectedUserId = id;
+      closeModal();
+      showToast('ユーザを保存しました');
+    }
+
+    async function deleteUser(userId) {
+      const chars = state.characters.filter(c => c.userId === userId);
+      for (const c of chars) await dbDelete('characters', c.id);
+      await dbDelete('users', userId);
+      if (state.selectedUserId === userId) state.selectedUserId = state.users[0]?.id || null;
+      showToast('ユーザを削除しました');
+    }
+
+    function openCharModal(userId, charId = null) {
+      const existing = charId ? state.characters.find(c => c.id === charId) : null;
+      openModal(
+        `<i data-lucide="user" class="w-4 h-4 text-amber-400"></i> ${existing ? 'キャラを編集' : 'キャラを追加'}`,
+        `
+          <form onsubmit="submitCharModal(event, '${userId}', '${existing ? existing.id : ''}')" class="space-y-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">キャラ名</label>
+                <input type="text" id="charNameInput" value="${existing ? escapeHtml(existing.name) : ''}" required autofocus
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">職業（任意）</label>
+                <input type="text" id="charJobInput" value="${existing ? escapeHtml(existing.job || '') : ''}" placeholder="例: アデル"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">レベル（任意）</label>
+                <input type="number" min="1" max="300" id="charLevelInput" value="${existing?.level || ''}" placeholder="例: 280"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">換算値（任意）</label>
+                <input type="text" id="charConvertedInput" value="${existing ? escapeHtml(existing.convertedStat || '') : ''}" placeholder="例: 65000"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">戦闘力（任意）</label>
+                <input type="text" id="charCombatInput" value="${existing ? escapeHtml(existing.combatPower || '') : ''}" placeholder="例: 1.5億"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">サーバ</label>
+                <select id="charServerSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                  <option value="main" ${(!existing || existing.server === 'main') ? 'selected' : ''}>本鯖</option>
+                  <option value="challenger" ${existing?.server === 'challenger' ? 'selected' : ''}>チャレ鯖</option>
+                </select>
+              </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">キャンセル</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">保存する</button>
+            </div>
+          </form>
+        `
+      );
+    }
+
+    async function submitCharModal(e, userId, charId) {
+      e.preventDefault();
+      const name = document.getElementById('charNameInput')?.value.trim();
+      if (!name) return;
+      const existing = charId ? state.characters.find(c => c.id === charId) : null;
+      const id = charId || `chr_${Date.now()}`;
+      await dbSet('characters', id, {
+        userId,
+        name,
+        job: document.getElementById('charJobInput')?.value.trim() || '',
+        level: document.getElementById('charLevelInput')?.value.trim() || '',
+        convertedStat: document.getElementById('charConvertedInput')?.value.trim() || '',
+        combatPower: document.getElementById('charCombatInput')?.value.trim() || '',
+        server: document.getElementById('charServerSelect')?.value || 'main',
+        bosses: existing ? (existing.bosses || []) : [],
+        cleared: existing ? (existing.cleared || {}) : {}
+      });
+      closeModal();
+      showToast('キャラを保存しました');
+    }
+
+    async function deleteChar(charId) {
+      await dbDelete('characters', charId);
+      showToast('キャラを削除しました');
+    }
+
+    async function toggleCharBossCleared(charId, bossId, occurrence = 1) {
+      const c = state.characters.find(x => x.id === charId);
+      const boss = getBossById(bossId);
+      if (!c || !boss) return;
+      const keys = getCurrentCycleKeys();
+      const key = boss.cycle === 'daily' ? keys.dailyKey : (boss.cycle === 'monthly' ? keys.monthlyKey : keys.weeklyKey);
+      const mapKey = occurrence === 2 ? `${bossId}_2` : bossId;
+      const cleared = { ...(c.cleared || {}) };
+      if (cleared[mapKey] === key) delete cleared[mapKey];
+      else cleared[mapKey] = key;
+      await dbUpdate('characters', charId, { cleared });
+    }
+
+    async function toggleCharSoloCleared(charId) {
+      const c = state.characters.find(x => x.id === charId);
+      if (!c) return;
+      const soloEntries = (c.bosses || []).filter(e => {
+        if ((e.partySize || 1) !== 1) return false;
+        const boss = getBossById(e.bossId);
+        return boss && boss.cycle !== 'monthly';
+      });
+      if (soloEntries.length === 0) {
+        showToast('1人（ソロ）設定のボスがありません（月ボス除く）', 'error');
+        return;
+      }
+
+      const keys = getCurrentCycleKeys();
+      const targets = [];
+      let allCleared = true;
+
+      soloEntries.forEach(entry => {
+        const boss = getBossById(entry.bossId);
+        if (!boss || boss.cycle === 'monthly') return;
+        const key = boss.cycle === 'daily' ? keys.dailyKey : keys.weeklyKey;
+        const times = (boss.cycle === 'weekly' && !isSeasonBoss(boss) && entry.reset) ? 2 : 1;
+        for (let occ = 1; occ <= times; occ++) {
+          const mapKey = occ === 2 ? `${boss.id}_2` : boss.id;
+          if (!isBossCleared(c.cleared, boss, occ)) {
+            allCleared = false;
+          }
+          targets.push({ mapKey, key });
+        }
+      });
+
+      const cleared = { ...(c.cleared || {}) };
+      const willClear = !allCleared;
+      targets.forEach(({ mapKey, key }) => {
+        if (willClear) cleared[mapKey] = key;
+        else delete cleared[mapKey];
+      });
+
+      await dbUpdate('characters', charId, { cleared });
+      showToast(willClear ? 'ソロ（1人）ボスを一括で討伐済みにしました' : 'ソロ（1人）ボスのチェックを一括解除しました');
+    }
+
+    function openCharBossModal(charId) {
+      const c = state.characters.find(x => x.id === charId);
+      if (!c) return;
+      const map = new Map();
+      const resetSet = new Set();
+      (c.bosses || []).forEach(b => {
+        map.set(b.bossId, b.partySize || 1);
+        if (b.reset) resetSet.add(b.bossId);
+      });
+      modalCharBossState = {
+        charId,
+        server: c.server || 'main',
+        map,
+        resetSet,
+        search: '',
+        cycleFilter: 'weekly_monthly'
+      };
+
+      const serverBadge = c.server === 'challenger'
+        ? '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">チャレ鯖</span>'
+        : '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">本鯖</span>';
+
+      openModal(
+        `${serverBadge} <span>${escapeHtml(c.name)} の行くボス設定</span>`,
+        `
+          <div class="space-y-3">
+            <div class="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200">
+              ※同じボスは1つの難易度のみ選択可能です（別難易度を選ぶと自動で切り替わります）
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" id="cbSearchInput" oninput="updateCharBossFilter()" placeholder="ボス名で絞り込み..."
+                  class="w-full bg-slate-950 border border-slate-700/80 rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500">
+              </div>
+              <select id="cbCycleFilter" onchange="updateCharBossFilter()" class="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+                <option value="weekly_monthly" selected>週・月ボスのみ</option>
+                <option value="all">すべて（日ボス含む）</option>
+                <option value="weekly">週ボスのみ</option>
+                <option value="monthly">月ボスのみ</option>
+                <option value="daily">日ボスのみ</option>
+              </select>
+            </div>
+            <div id="cbSummaryBar" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs"></div>
+            <div id="cbListContainer" class="space-y-3 max-h-[50vh] overflow-y-auto pr-1"></div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">キャンセル</button>
+              <button type="button" id="cbSaveBtn" onclick="saveCharBossModal()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition">設定を保存</button>
+            </div>
+          </div>
+        `
+      );
+      renderCharBossModalBody();
+    }
+
+    function updateCharBossFilter() {
+      if (!modalCharBossState) return;
+      modalCharBossState.search = (document.getElementById('cbSearchInput')?.value || '').trim().toLowerCase();
+      modalCharBossState.cycleFilter = document.getElementById('cbCycleFilter')?.value || 'weekly_monthly';
+      renderCharBossModalBody();
+    }
+
+    function renderCharBossModalBody() {
+      if (!modalCharBossState) return;
+      const summaryBar = document.getElementById('cbSummaryBar');
+      const container = document.getElementById('cbListContainer');
+      if (!summaryBar || !container) return;
+
+      const { server, map, resetSet, search, cycleFilter } = modalCharBossState;
+
+      // サマリー計算
+      let weeklyCount = 0;
+      let weeklyMeso = 0;
+      let monthlyBossText = '';
+      map.forEach((partySize, bossId) => {
+        const b = getBossById(bossId);
+        if (!b) return;
+        const split = getSplitPrice(b, server, partySize);
+        const times = (b.cycle === 'weekly' && !isSeasonBoss(b) && resetSet.has(bossId)) ? 2 : 1;
+        if (b.cycle === 'monthly') {
+          monthlyBossText = `${b.shortName || b.name} (${formatMeso(split)})`;
+        } else if (b.cycle === 'weekly' && !isSeasonBoss(b)) {
+          weeklyCount += times;
+          weeklyMeso += split * times;
+        } else if (isSeasonBoss(b)) {
+          weeklyMeso += split;
+        }
+      });
+
+      const isOverLimit = weeklyCount > WEEKLY_BOSS_LIMIT;
+      const saveBtn = document.getElementById('cbSaveBtn');
+      if (saveBtn) {
+        saveBtn.disabled = isOverLimit;
+        saveBtn.className = isOverLimit
+          ? 'px-4 py-2 rounded-xl bg-slate-700 text-slate-400 text-xs font-bold opacity-50 cursor-not-allowed transition'
+          : 'px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition';
+      }
+
+      summaryBar.innerHTML = `
+        <div class="flex items-center gap-3 flex-wrap">
+          <span class="font-bold text-slate-200">週ボス: <span class="font-mono ${isOverLimit ? 'text-rose-400' : 'text-white'}">${weeklyCount}/${WEEKLY_BOSS_LIMIT}体</span></span>
+          <span class="text-slate-600">|</span>
+          <span class="font-mono font-bold text-amber-300">${formatMeso(weeklyMeso)} メル</span>
+          ${isOverLimit ? `<span class="text-[11px] font-bold text-rose-400">※12体を超えているため保存できません</span>` : ''}
+        </div>
+        ${monthlyBossText ? `<span class="px-2.5 py-0.5 rounded-full bg-purple-500/20 border border-purple-500/40 text-purple-200 text-[11px] font-bold flex items-center gap-1"><i data-lucide="moon" class="w-3 h-3"></i> 月ボス: ${escapeHtml(monthlyBossText)}</span>` : ''}
+      `;
+
+      // ボスをグループ化
+      const filteredBosses = [...state.bossMaster]
+        .filter(b => {
+          if (isSeasonBoss(b) && server !== 'challenger') return false;
+          if (search) {
+            const hay = `${b.name || ''} ${b.groupName || ''} ${b.shortName || ''}`.toLowerCase();
+            if (!hay.includes(search)) return false;
+          }
+          if (cycleFilter === 'weekly_monthly') return b.cycle === 'weekly' || b.cycle === 'monthly';
+          if (cycleFilter === 'all') return true;
+          return b.cycle === cycleFilter;
+        })
+        .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+
+      const buildGroupRows = (bossList) => {
+        const groups = new Map();
+        bossList.forEach(b => {
+          const gKey = b.bossGroup || b.groupName || b.name;
+          const gName = b.groupName || b.name;
+          if (!groups.has(gKey)) groups.set(gKey, { key: gKey, name: gName, items: [] });
+          groups.get(gKey).items.push(b);
+        });
+
+        return Array.from(groups.values()).map(group => {
+          group.items.sort((a, b) => (DIFF_ORDER[a.difficulty] || 99) - (DIFF_ORDER[b.difficulty] || 99));
+          const selectedBoss = group.items.find(b => map.has(b.id)) || null;
+          const currentPartySize = selectedBoss ? (map.get(selectedBoss.id) || 1) : 1;
+          const isWeeklyRegular = group.items[0]?.cycle === 'weekly' && !isSeasonBoss(group.items[0]);
+          const isResetOn = selectedBoss ? resetSet.has(selectedBoss.id) : false;
+          const times = (isWeeklyRegular && isResetOn) ? 2 : 1;
+          const splitMeso = selectedBoss ? getSplitPrice(selectedBoss, server, currentPartySize) * times : 0;
+          const groupBossIds = group.items.map(b => b.id);
+
+          const diffButtons = group.items.map(b => {
+            const isSelected = map.has(b.id);
+            const diff = b.difficulty || 'N';
+            const soloPrice = getBossPrice(b, server);
+            const activeClass = getDiffButtonStyle(diff, isSelected);
+            return `
+              <button type="button" onclick="toggleCharBossGroupDiff('${b.id}', ${JSON.stringify(groupBossIds).replace(/"/g, '&quot;')})"
+                class="px-2 py-1 rounded-lg border text-[11px] font-bold transition flex items-center gap-1 ${activeClass}">
+                <span>${escapeHtml(diff)}</span>
+                <span class="font-mono opacity-90">${formatMeso(soloPrice)}</span>
+              </button>
+            `;
+          }).join('');
+
+          return `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/90 border ${selectedBoss ? 'border-amber-500/60 bg-amber-500/5' : 'border-slate-800/90'} transition">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs font-bold text-white truncate">${escapeHtml(group.name)}</span>
+                ${group.items[0]?.cycle === 'monthly' ? '<span class="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 text-[10px] font-bold">月</span>' : ''}
+              </div>
+              <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                <div class="flex items-center gap-1 flex-wrap">${diffButtons}</div>
+                ${isWeeklyRegular ? `
+                  <button type="button" onclick="toggleCharBossReset('${selectedBoss ? selectedBoss.id : ''}')" ${selectedBoss ? '' : 'disabled'}
+                    title="週ボスリセット（2回表示）"
+                    class="px-2 py-1 rounded-lg border text-[11px] font-bold transition disabled:opacity-30 ${isResetOn ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200' : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'}">
+                    リセット
+                  </button>
+                ` : ''}
+                <span class="text-slate-700">|</span>
+                <select onchange="changeCharBossGroupPartySize(${JSON.stringify(groupBossIds).replace(/"/g, '&quot;')}, this.value)" ${selectedBoss ? '' : 'disabled'}
+                  class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 disabled:opacity-40">
+                  ${[1,2,3,4,5,6].map(n => `<option value="${n}" ${currentPartySize === n ? 'selected' : ''}>${n}人</option>`).join('')}
+                </select>
+                <span class="w-14 text-right text-[11px] font-mono font-bold ${selectedBoss ? 'text-amber-300' : 'text-slate-600'}">${selectedBoss ? formatMeso(splitMeso) : '---'}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      };
+
+      const monthlyBosses = filteredBosses.filter(b => b.cycle === 'monthly');
+      const seasonBosses = filteredBosses.filter(b => isSeasonBoss(b));
+      const regularBosses = filteredBosses.filter(b => b.cycle !== 'monthly' && !isSeasonBoss(b));
+
+      let html = '';
+      if (monthlyBosses.length > 0) {
+        html += `
+          <div class="p-3 rounded-2xl bg-purple-950/20 border border-purple-500/35 space-y-2">
+            <div class="flex items-center justify-between text-[11px] text-purple-300 font-bold">
+              <span class="flex items-center gap-1.5"><i data-lucide="moon" class="w-3.5 h-3.5"></i> 月ボス（毎月1日リセット・週12枠外）</span>
+              <span class="text-purple-400/70">暗黒の魔法使い</span>
+            </div>
+            <div class="space-y-1.5">${buildGroupRows(monthlyBosses)}</div>
+          </div>
+        `;
+      }
+      if (seasonBosses.length > 0) {
+        html += `
+          <div class="p-3 rounded-2xl bg-cyan-950/20 border border-cyan-500/35 space-y-2">
+            <div class="text-[11px] text-cyan-300 font-bold flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> シーズンボス（チャレ鯖限定・週12枠外）
+            </div>
+            <div class="space-y-1.5">${buildGroupRows(seasonBosses)}</div>
+          </div>
+        `;
+      }
+      if (regularBosses.length > 0) {
+        html += `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
+              <span>週ボス / 日ボス（週ボスは1キャラ12体上限目安）</span>
+              <span>週選択中: <strong class="font-mono text-slate-200">${weeklyCount}/${WEEKLY_BOSS_LIMIT}</strong></span>
+            </div>
+            ${buildGroupRows(regularBosses)}
+          </div>
+        `;
+      }
+      if (!html) {
+        html = `<p class="text-center text-xs text-slate-500 py-6">該当するボスがありません</p>`;
+      }
+
+      container.innerHTML = html;
+      refreshIcons();
+    }
+
+    function toggleCharBossGroupDiff(bossId, groupBossIds) {
+      if (!modalCharBossState) return;
+      const { map, resetSet } = modalCharBossState;
+      if (map.has(bossId)) {
+        map.delete(bossId);
+        resetSet.delete(bossId);
+      } else {
+        // 同じボスグループの別難易度が選択されていれば引き継いで切り替え
+        let prevSize = 1;
+        let prevReset = false;
+        groupBossIds.forEach(id => {
+          if (map.has(id)) {
+            prevSize = map.get(id) || 1;
+            prevReset = resetSet.has(id);
+            map.delete(id);
+            resetSet.delete(id);
+          }
+        });
+        map.set(bossId, prevSize);
+        if (prevReset) resetSet.add(bossId);
+      }
+      renderCharBossModalBody();
+    }
+
+    function toggleCharBossReset(bossId) {
+      if (!modalCharBossState || !bossId) return;
+      if (modalCharBossState.resetSet.has(bossId)) {
+        modalCharBossState.resetSet.delete(bossId);
+      } else {
+        modalCharBossState.resetSet.add(bossId);
+      }
+      renderCharBossModalBody();
+    }
+
+    function changeCharBossGroupPartySize(groupBossIds, val) {
+      if (!modalCharBossState) return;
+      const size = Math.max(1, Math.min(6, Number(val) || 1));
+      groupBossIds.forEach(id => {
+        if (modalCharBossState.map.has(id)) {
+          modalCharBossState.map.set(id, size);
+        }
+      });
+      renderCharBossModalBody();
+    }
+
+    async function saveCharBossModal() {
+      if (!modalCharBossState) return;
+      let weeklyCount = 0;
+      const bosses = [];
+      modalCharBossState.map.forEach((partySize, bossId) => {
+        const b = getBossById(bossId);
+        const reset = Boolean(b && b.cycle === 'weekly' && !isSeasonBoss(b) && modalCharBossState.resetSet.has(bossId));
+        if (b && b.cycle === 'weekly' && !isSeasonBoss(b)) weeklyCount += (reset ? 2 : 1);
+        bosses.push({ bossId, partySize, reset });
+      });
+      if (weeklyCount > WEEKLY_BOSS_LIMIT) {
+        showToast(`週ボスは最大${WEEKLY_BOSS_LIMIT}体までです`, 'error');
+        return;
+      }
+      await dbUpdate('characters', modalCharBossState.charId, { bosses });
+      closeModal();
+      showToast('ボス設定を保存しました');
+    }
+
+    // =========================================================================
+    // 8.5. スプレッドシートからの一括インポート機能
+    // =========================================================================
+    let sheetImportParsed = null;
+
+    function resolveBossFromSheet(diffRaw, nameRaw) {
+      const diff = (diffRaw || '').trim().toUpperCase();
+      let name = (nameRaw || '').trim();
+      if (!diff || !name) return null;
+
+      // スプレッドシートの略称・表記揺れを補正
+      const aliasMap = {
+        'ビシャス': 'ビシャスプラント',
+        'クイーン': 'ブラッディクイーン',
+        'スライム': 'ガーディアンエンジェルスライム',
+        '凶星': '燦爛たる凶星',
+        'セレン': '選ばれしセレン',
+        'カロス': '監視者カロス',
+        'ランマル': 'モリランマル',
+        'ホンテ': 'ホーンテイル',
+        'ビーン': 'ピンクビーン',
+        'バンレオン': 'ヴァンレオン',
+        'アケチ': 'アケチミツヒデ',
+        'ガデスラ': 'ガーディアンエンジェルスライム',
+        'ルシ': 'ルシード',
+        '真ヒルラ': '真・ヒルラ',
+        'バルド': 'バルドリックス',
+        '対敵者': '最初の対敵者',
+        '暗黒': '暗黒の魔法使い'
+      };
+      if (aliasMap[name]) name = aliasMap[name];
+
+      const sameDiffBosses = state.bossMaster.filter(
+        b => (b.difficulty || '').toUpperCase() === diff
+      );
+
+      // 1. まず完全一致を優先して検索（「真・ヒルラ」が「ヒルラ」に誤認されるのを防ぐ）
+      const exactMatch = sameDiffBosses.find(b => {
+        const gName = (b.groupName || '').trim();
+        const sName = (b.shortName || '').trim();
+        const fName = (b.name || '').trim();
+        return gName === name || sName === name || fName === name;
+      });
+      if (exactMatch) return exactMatch;
+
+      // 2. 完全一致がない場合のみ部分一致で検索
+      return sameDiffBosses.find(b => {
+        const gName = (b.groupName || '').trim();
+        return gName && (gName.includes(name) || name.includes(gName));
+      }) || null;
+    }
+
+    function openSheetImportModal() {
+      sheetImportParsed = null;
+      const userOptions = state.users.map(u => `<option value="${escapeHtml(u.name)}">${escapeHtml(u.name)}</option>`).join('');
+      openModal(
+        `<i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400"></i> スプレッドシートから一括インポート`,
+        `
+          <div class="space-y-3.5">
+            <div class="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-200 space-y-1">
+              <p class="font-bold">使い方：</p>
+              <p>1. スプレッドシートを開き、シート全体を選択（Ctrl+A）してコピー（Ctrl+C）します。</p>
+              <p>2. 下の枠に貼り付け（Ctrl+V）して「解析してプレビュー」を押してください。</p>
+              <div class="pt-1">
+                <a href="https://docs.google.com/spreadsheets/d/10ZMntatoSh2hJWF7I8mt1VYs1tJAJc6EPy_qrrLGqeY/edit?gid=0#gid=0" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 font-semibold transition">
+                  <i data-lucide="external-link" class="w-3 h-3"></i>
+                  旧週ボス管理シートを開く
+                </a>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">ユーザ名（シート名）</label>
+                <input type="text" id="importUserNameInput" list="importUserList" placeholder="例: もぐもぐ" required
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                <datalist id="importUserList">${userOptions}</datalist>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">登録先サーバ</label>
+                <select id="importServerSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                  <option value="main">本鯖</option>
+                  <option value="challenger">チャレ鯖</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">スプレッドシートのコピー内容を貼り付け</label>
+              <textarea id="importTsvInput" rows="6" placeholder="ここにスプレッドシートからコピーした内容を貼り付けてください..."
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs font-mono text-slate-200 placeholder-slate-600 focus:outline-none focus:border-emerald-500"></textarea>
+            </div>
+            <div class="flex justify-end">
+              <button type="button" onclick="parseSheetImportData()" class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold transition flex items-center gap-1.5">
+                <i data-lucide="scan-search" class="w-4 h-4"></i>
+                解析してプレビュー
+              </button>
+            </div>
+            <div id="importPreviewContainer" class="hidden space-y-2 border-t border-slate-800 pt-3"></div>
+          </div>
+        `
+      );
+    }
+
+    function parseSheetImportData() {
+      const raw = document.getElementById('importTsvInput')?.value || '';
+      const previewEl = document.getElementById('importPreviewContainer');
+      if (!previewEl) return;
+
+      const lines = raw.split(/\r?\n/).map(l => l.split('\t')).filter(cols => cols.some(c => c.trim() !== ''));
+      if (lines.length === 0) {
+        showToast('データが貼り付けられていません', 'error');
+        return;
+      }
+
+      // 「ボス名」セルがある行を探す（キャラ名行）
+      let headerRowIdx = -1;
+      let bossNameColIdx = -1;
+      let diffColIdx = -1;
+      let charStartColIdx = -1;
+
+      for (let r = 0; r < lines.length; r++) {
+        const idx = lines[r].findIndex(c => c.trim() === 'ボス名');
+        if (idx >= 0) {
+          headerRowIdx = r;
+          bossNameColIdx = idx;
+          diffColIdx = Math.max(0, idx - 1);
+          // 「結晶金額」列およびその右の「2人〜6人」列をスキップしてキャラ名開始列を特定
+          const priceIdx = lines[r].findIndex((c, ci) => ci > idx && c.trim().includes('結晶'));
+          let startCol = priceIdx >= 0 ? priceIdx + 1 : idx + 2;
+          while (startCol < lines[r].length && /^[1-6]人$/.test(lines[r][startCol].trim())) {
+            startCol++;
+          }
+          charStartColIdx = startCol;
+          break;
+        }
+      }
+
+      if (headerRowIdx < 0) {
+        showToast('「ボス名」の行が見つかりませんでした。キャラ名の行も含めてコピーしてください。', 'error');
+        return;
+      }
+
+      // 職業・戦闘力行をヘッダーより上から探す
+      let jobsRow = null;
+      let combatRow = null;
+      for (let r = 0; r < headerRowIdx; r++) {
+        const label = lines[r].slice(0, charStartColIdx).join(' ');
+        if (label.includes('職業')) jobsRow = lines[r];
+        if (label.includes('戦闘力')) combatRow = lines[r];
+      }
+
+      const headerCols = lines[headerRowIdx];
+      const chars = [];
+      for (let c = charStartColIdx; c < headerCols.length; c++) {
+        const cName = (headerCols[c] || '').trim();
+        if (!cName) continue;
+        chars.push({
+          colIdx: c,
+          name: cName,
+          job: jobsRow ? (jobsRow[c] || '').trim() : '',
+          combatPower: combatRow ? (combatRow[c] || '').trim() : '',
+          bosses: []
+        });
+      }
+
+      if (chars.length === 0) {
+        showToast('キャラクター列が見つかりませんでした', 'error');
+        return;
+      }
+
+      // ボス行を解析
+      let matchedBossRows = 0;
+      for (let r = headerRowIdx + 1; r < lines.length; r++) {
+        const row = lines[r];
+        const diffRaw = (row[diffColIdx] || '').trim();
+        const nameRaw = (row[bossNameColIdx] || '').trim();
+        const boss = resolveBossFromSheet(diffRaw, nameRaw);
+        if (!boss) continue;
+        matchedBossRows++;
+
+        chars.forEach(ch => {
+          const val = (row[ch.colIdx] || '').trim();
+          const num = parseInt(val, 10);
+          if (!isNaN(num) && num >= 1 && num <= 6) {
+            ch.bosses.push({ bossId: boss.id, partySize: num });
+          }
+        });
+      }
+
+      sheetImportParsed = { chars };
+
+      previewEl.classList.remove('hidden');
+      previewEl.innerHTML = `
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold text-emerald-300">解析完了：${chars.length}キャラ / ${matchedBossRows}種類のボスを認識</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+          ${chars.map(ch => `
+            <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs space-y-1">
+              <div class="font-bold text-white flex items-center justify-between">
+                <span>${escapeHtml(ch.name)}</span>
+                <span class="text-[11px] font-mono text-amber-300">${ch.bosses.length}ボス</span>
+              </div>
+              <div class="text-[11px] text-slate-400">
+                ${ch.job ? `職業: ${escapeHtml(ch.job)}` : ''} ${ch.combatPower ? `/ 戦闘力: ${escapeHtml(ch.combatPower)}` : ''}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">キャンセル</button>
+          <button type="button" onclick="executeSheetImport()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold">この内容でインポートする</button>
+        </div>
+      `;
+      refreshIcons();
+    }
+
+    async function executeSheetImport() {
+      if (!sheetImportParsed || sheetImportParsed.chars.length === 0) return;
+      const userName = document.getElementById('importUserNameInput')?.value.trim();
+      const server = document.getElementById('importServerSelect')?.value || 'main';
+      if (!userName) {
+        showToast('ユーザ名を入力してください', 'error');
+        return;
+      }
+
+      let user = state.users.find(u => u.name === userName);
+      if (!user) {
+        const uid = `usr_${Date.now()}`;
+        user = { id: uid, name: userName };
+        await dbSet('users', uid, { name: userName });
+      }
+
+      const ts = Date.now();
+      for (let i = 0; i < sheetImportParsed.chars.length; i++) {
+        const ch = sheetImportParsed.chars[i];
+        const existingChar = state.characters.find(c => c.userId === user.id && c.name === ch.name);
+        const cid = existingChar ? existingChar.id : `chr_${ts}_${i}`;
+        await dbSet('characters', cid, {
+          userId: user.id,
+          name: ch.name,
+          job: ch.job || (existingChar?.job || ''),
+          level: existingChar?.level || '',
+          convertedStat: existingChar?.convertedStat || '',
+          combatPower: ch.combatPower || (existingChar?.combatPower || ''),
+          server,
+          bosses: ch.bosses,
+          cleared: existingChar ? (existingChar.cleared || {}) : {}
+        });
+      }
+
+      state.selectedUserId = user.id;
+      closeModal();
+      showToast(`${userName} の ${sheetImportParsed.chars.length}キャラをインポートしました`);
+    }
+
+    // =========================================================================
+    // 9. 結晶代一覧タブ（マスタ管理・追加・プリセット同期・D&D）
+    // =========================================================================
+    function openAddBossMasterModal() {
+      if (!state.isAdmin) return;
+      openModal(
+        `<i data-lucide="plus" class="w-4 h-4 text-amber-400"></i> ボスを追加`,
+        `
+          <form onsubmit="submitAddBossMaster(event)" class="space-y-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">ボス名</label>
+                <input type="text" id="newBossName" placeholder="例: Nベローナ" required
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">短縮名</label>
+                <input type="text" id="newBossShort" placeholder="例: Nベローナ"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">難易度</label>
+                <select id="newBossDiff" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                  <option value="E">E</option><option value="N" selected>N</option><option value="H">H</option><option value="C">C</option><option value="EX">EX</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">周期</label>
+                <select id="newBossCycle" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                  <option value="weekly" selected>週ボス</option><option value="monthly">月ボス</option><option value="daily">日ボス</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">結晶代</label>
+                <input type="number" id="newBossPrice" value="0" min="0"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+              </div>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-300">
+              <input type="checkbox" id="newBossSeason" class="rounded border-slate-600 bg-slate-900 text-cyan-500">
+              シーズンボス（チャレ鯖限定・週12体枠外）
+            </label>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">キャンセル</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">追加する</button>
+            </div>
+          </form>
+        `
+      );
+    }
+
+    async function submitAddBossMaster(e) {
+      e.preventDefault();
+      const name = document.getElementById('newBossName')?.value.trim();
+      if (!name) return;
+      const price = Math.max(0, Number(document.getElementById('newBossPrice')?.value) || 0);
+      const id = `custom_${Date.now()}`;
+      await dbSet('bossMaster', id, {
+        name,
+        shortName: document.getElementById('newBossShort')?.value.trim() || name,
+        difficulty: document.getElementById('newBossDiff')?.value || 'N',
+        cycle: document.getElementById('newBossCycle')?.value || 'weekly',
+        isSeason: Boolean(document.getElementById('newBossSeason')?.checked),
+        mainPrice: price,
+        challengerPrice: price,
+        order: 900
+      });
+      closeModal();
+      showToast('ボスを追加しました');
+    }
+
+    function openSyncPresetModal() {
+      if (!state.isAdmin) return;
+      openModal(
+        `<i data-lucide="refresh-cw" class="w-4 h-4 text-indigo-400"></i> プリセット最新化`,
+        `
+          <p class="text-xs text-slate-300 mb-4">最新のボスマスタを反映します。結晶代や並び順も初期プリセットにリセットしますか？</p>
+          <div class="flex flex-col sm:flex-row justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">キャンセル</button>
+            <button type="button" onclick="syncPresets(false)" class="px-4 py-2 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-xs font-bold">不足ボスのみ追加</button>
+            <button type="button" onclick="syncPresets(true)" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">結晶代も含めて最新化</button>
+          </div>
+        `
+      );
+    }
+
+    async function syncPresets(overwritePrices) {
+      for (const preset of DEFAULT_BOSS_MASTER) {
+        const existing = state.bossMaster.find(b => b.id === preset.id);
+        if (!existing || overwritePrices) {
+          await dbSet('bossMaster', preset.id, { ...preset });
+        }
+      }
+      closeModal();
+      showToast('プリセットを最新化しました');
+    }
+
+    // =========================================================================
+    // 結晶代一覧の描画・価格更新・複数選択・ドラッグ＆ドロップ並び替え
+    // =========================================================================
+    function getSortedBossMaster() {
+      return [...state.bossMaster].sort((a, b) => {
+        const ao = a.order ?? 999;
+        const bo = b.order ?? 999;
+        if (ao !== bo) return ao - bo;
+        const ag = a.groupName || a.name || '';
+        const bg = b.groupName || b.name || '';
+        if (ag !== bg) return ag.localeCompare(bg, 'ja');
+        return (DIFF_ORDER[a.difficulty] || 99) - (DIFF_ORDER[b.difficulty] || 99);
+      });
+    }
+
+    function updateBossSelectionUI() {
+      const infoEl = document.getElementById('masterSelectedInfo');
+      const countEl = document.getElementById('masterSelectedCount');
+      if (!infoEl || !countEl) return;
+      if (state.isAdmin && selectedBossIds.size > 0) {
+        infoEl.classList.remove('hidden');
+        infoEl.classList.add('inline-flex');
+        countEl.textContent = `${selectedBossIds.size}件選択中`;
+      } else {
+        infoEl.classList.add('hidden');
+        infoEl.classList.remove('inline-flex');
+      }
+    }
+
+    function toggleBossSelection(bossId, checked) {
+      if (!state.isAdmin) return;
+      if (checked) selectedBossIds.add(bossId);
+      else selectedBossIds.delete(bossId);
+      updateBossSelectionUI();
+      renderBossMaster();
+      refreshIcons();
+    }
+
+    function clearBossSelection() {
+      selectedBossIds.clear();
+      updateBossSelectionUI();
+      renderBossMaster();
+      refreshIcons();
+    }
+
+    async function normalizeAndPersistOrders(orderedList) {
+      for (let i = 0; i < orderedList.length; i++) {
+        const b = orderedList[i];
+        const nextOrder = (i + 1) * 10;
+        if (b.order !== nextOrder) {
+          await dbUpdate('bossMaster', b.id, { order: nextOrder });
+        }
+      }
+    }
+
+    async function moveBossOrder(bossId, direction) {
+      if (!state.isAdmin) return;
+      const sorted = getSortedBossMaster();
+      const movingIds = selectedBossIds.has(bossId) && selectedBossIds.size > 0
+        ? sorted.filter(b => selectedBossIds.has(b.id)).map(b => b.id)
+        : [bossId];
+
+      const movingSet = new Set(movingIds);
+      const remaining = sorted.filter(b => !movingSet.has(b.id));
+      const movingItems = sorted.filter(b => movingSet.has(b.id));
+
+      if (direction === 'up') {
+        const anchorId = movingIds[0];
+        let insertAt = 0;
+        for (let i = remaining.length - 1; i >= 0; i--) {
+          const origIdx = sorted.findIndex(x => x.id === remaining[i].id);
+          const anchorOrigIdx = sorted.findIndex(x => x.id === anchorId);
+          if (origIdx < anchorOrigIdx) {
+            insertAt = i;
+            break;
+          }
+        }
+        remaining.splice(insertAt, 0, ...movingItems);
+      } else {
+        const lastMovingId = movingIds[movingIds.length - 1];
+        const lastOrigIdx = sorted.findIndex(x => x.id === lastMovingId);
+        let insertAt = remaining.length;
+        for (let i = 0; i < remaining.length; i++) {
+          const origIdx = sorted.findIndex(x => x.id === remaining[i].id);
+          if (origIdx > lastOrigIdx) {
+            insertAt = i + 1;
+            break;
+          }
+        }
+        remaining.splice(insertAt, 0, ...movingItems);
+      }
+
+      await normalizeAndPersistOrders(remaining);
+      showToast('並び順を更新しました');
+    }
+
+    function handleBossDragStart(event, bossId) {
+      if (!state.isAdmin) {
+        event.preventDefault();
+        return;
+      }
+      draggedBossId = bossId;
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', bossId);
+      }
+      if (event.currentTarget) {
+        event.currentTarget.classList.add('opacity-60');
+      }
+    }
+
+    function handleBossDragOver(event) {
+      if (!state.isAdmin) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      const row = event.currentTarget;
+      if (row) row.classList.add('bg-amber-500/10', 'border-t-2', 'border-t-amber-400');
+    }
+
+    function handleBossDragLeave(event) {
+      const row = event.currentTarget;
+      if (row) row.classList.remove('bg-amber-500/10', 'border-t-2', 'border-t-amber-400');
+    }
+
+    function handleBossDragEnd(event) {
+      draggedBossId = null;
+      document.querySelectorAll('[data-boss-row]').forEach(el => {
+        el.classList.remove('opacity-60', 'bg-amber-500/10', 'border-t-2', 'border-t-amber-400');
+      });
+    }
+
+    async function handleBossDrop(event, targetBossId) {
+      if (!state.isAdmin) return;
+      event.preventDefault();
+      const row = event.currentTarget;
+      if (row) row.classList.remove('bg-amber-500/10', 'border-t-2', 'border-t-amber-400');
+
+      const sourceId = draggedBossId || (event.dataTransfer ? event.dataTransfer.getData('text/plain') : null);
+      draggedBossId = null;
+      if (!sourceId || sourceId === targetBossId) return;
+
+      const sorted = getSortedBossMaster();
+      const movingIds = selectedBossIds.has(sourceId) && selectedBossIds.size > 0
+        ? sorted.filter(b => selectedBossIds.has(b.id)).map(b => b.id)
+        : [sourceId];
+
+      if (movingIds.includes(targetBossId)) return;
+
+      const movingSet = new Set(movingIds);
+      const movingItems = sorted.filter(b => movingSet.has(b.id));
+      const remaining = sorted.filter(b => !movingSet.has(b.id));
+      const targetIdx = remaining.findIndex(b => b.id === targetBossId);
+      if (targetIdx < 0) return;
+
+      remaining.splice(targetIdx, 0, ...movingItems);
+      await normalizeAndPersistOrders(remaining);
+      showToast(movingItems.length > 1 ? `${movingItems.length}件のボスを移動しました` : 'ボスの並び順を更新しました');
+    }
+
+    async function updateBossPrice(bossId, rawValue) {
+      if (!state.isAdmin) return;
+      const price = Math.max(0, Math.floor(Number(rawValue) || 0));
+      await dbUpdate('bossMaster', bossId, {
+        mainPrice: price,
+        challengerPrice: price
+      });
+      showToast('結晶代を更新しました');
+    }
+
+    async function deleteBossMaster(bossId) {
+      if (!state.isAdmin) return;
+      selectedBossIds.delete(bossId);
+      await dbDelete('bossMaster', bossId);
+      updateBossSelectionUI();
+      showToast('ボスを削除しました');
+    }
+
+    function renderBossMaster() {
+      const regularBody = document.getElementById('masterRegularBody');
+      const monthlyBody = document.getElementById('masterMonthlyBody');
+      const dailyBody = document.getElementById('masterDailyBody');
+      const seasonBody = document.getElementById('masterSeasonBody');
+      const weeklySection = document.getElementById('masterWeeklySection');
+      const monthlySection = document.getElementById('masterMonthlySection');
+      const dailySection = document.getElementById('masterDailySection');
+      const adminActions = document.getElementById('masterAdminActions');
+      if (!regularBody || !monthlyBody || !dailyBody || !seasonBody) return;
+
+      if (adminActions) {
+        adminActions.classList.toggle('hidden', !state.isAdmin);
+      }
+      updateBossSelectionUI();
+
+      const search = (document.getElementById('masterSearchInput')?.value || '').trim().toLowerCase();
+      const cycleFilter = document.getElementById('masterCycleFilter')?.value || 'weekly_monthly';
+
+      const filtered = getSortedBossMaster().filter(b => {
+        if (search) {
+          const hay = `${b.name || ''} ${b.groupName || ''} ${b.shortName || ''}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        if (isSeasonBoss(b)) return true;
+        if (cycleFilter === 'weekly_monthly') return b.cycle === 'weekly' || b.cycle === 'monthly';
+        if (cycleFilter === 'all') return true;
+        return b.cycle === cycleFilter;
+      });
+
+      const renderRows = (items) => {
+        if (items.length === 0) {
+          return `<tr><td colspan="5" class="py-6 px-3 text-center text-xs text-slate-400">該当するボスがありません</td></tr>`;
+        }
+        return items.map(b => {
+          const meta = getBossMeta(b);
+          const price = getBossPrice(b, 'main');
+          const isSelected = selectedBossIds.has(b.id);
+          return `
+            <tr data-boss-row="true"
+                ${state.isAdmin ? `draggable="true" ondragstart="handleBossDragStart(event, '${b.id}')" ondragover="handleBossDragOver(event)" ondragleave="handleBossDragLeave(event)" ondragend="handleBossDragEnd(event)" ondrop="handleBossDrop(event, '${b.id}')"` : ''}
+                class="transition ${isSelected ? 'bg-amber-500/10' : 'hover:bg-slate-800/40'}">
+              <td class="py-2 px-3">
+                <div class="flex items-center gap-2">
+                  ${state.isAdmin ? `
+                    <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleBossSelection('${b.id}', this.checked)" class="rounded border-slate-600 bg-slate-900 text-amber-500 cursor-pointer">
+                    <span class="text-slate-500 cursor-grab active:cursor-grabbing" title="ドラッグして並び替え"><i data-lucide="grip-vertical" class="w-4 h-4"></i></span>
+                  ` : ''}
+                  <span class="font-bold text-xs sm:text-sm text-white">${escapeHtml(b.name)}</span>
+                </div>
+              </td>
+              <td class="py-2 px-3">
+                <span class="px-2 py-0.5 rounded-md border text-[11px] font-bold ${getDiffBadgeStyle(meta.difficulty, false)}">${escapeHtml(meta.difficulty)}</span>
+              </td>
+              <td class="py-2 px-3">${getCycleBadge(b)}</td>
+              <td class="py-2 px-3">
+                ${state.isAdmin ? `
+                  <div class="flex items-center gap-2">
+                    <input type="number" min="0" step="10000" value="${price}"
+                      onchange="updateBossPrice('${b.id}', this.value)"
+                      class="w-36 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-mono text-amber-300 focus:outline-none focus:border-amber-500">
+                    <span class="text-[11px] text-slate-400 font-mono">(${formatMeso(price)})</span>
+                  </div>
+                ` : `
+                  <span class="text-xs font-mono font-bold text-amber-300">${price.toLocaleString()} <span class="text-slate-400 font-normal">(${formatMeso(price)})</span></span>
+                `}
+              </td>
+              <td class="py-2 px-3 text-right">
+                ${state.isAdmin ? `
+                  <div class="inline-flex items-center gap-1">
+                    <button type="button" onclick="moveBossOrder('${b.id}', 'up')" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800" title="上へ移動"><i data-lucide="chevron-up" class="w-4 h-4"></i></button>
+                    <button type="button" onclick="moveBossOrder('${b.id}', 'down')" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800" title="下へ移動"><i data-lucide="chevron-down" class="w-4 h-4"></i></button>
+                    <button type="button" onclick="confirmDelete('ボスを削除', '「${escapeHtml(b.name)}」を結晶代一覧から削除しますか？', 'deleteBossMaster(\\'${b.id}\\')')" class="p-1 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10" title="削除"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                  </div>
+                ` : `<span class="text-[11px] text-slate-500">閲覧のみ</span>`}
+              </td>
+            </tr>
+          `;
+        }).join('');
+      };
+
+      const weeklyItems = filtered.filter(b => !isSeasonBoss(b) && b.cycle === 'weekly');
+      const monthlyItems = filtered.filter(b => !isSeasonBoss(b) && b.cycle === 'monthly');
+      const dailyItems = filtered.filter(b => !isSeasonBoss(b) && b.cycle === 'daily');
+      const seasonItems = filtered.filter(b => isSeasonBoss(b));
+
+      if (weeklySection) weeklySection.classList.toggle('hidden', weeklyItems.length === 0 && cycleFilter !== 'weekly' && cycleFilter !== 'weekly_monthly' && cycleFilter !== 'all');
+      if (monthlySection) monthlySection.classList.toggle('hidden', monthlyItems.length === 0 && cycleFilter !== 'monthly' && cycleFilter !== 'weekly_monthly' && cycleFilter !== 'all');
+      if (dailySection) dailySection.classList.toggle('hidden', dailyItems.length === 0 && cycleFilter !== 'daily' && cycleFilter !== 'all');
+
+      regularBody.innerHTML = renderRows(weeklyItems);
+      monthlyBody.innerHTML = renderRows(monthlyItems);
+      dailyBody.innerHTML = renderRows(dailyItems);
+      seasonBody.innerHTML = renderRows(seasonItems);
+    }
+
+    Object.assign(window, {
+      switchTab,
+      openTitleModal,
+      submitTitleModal,
+      openAdminModal,
+      unlockAdminMode,
+      changeAdminPassword,
+      lockAdminMode,
+      exportBackupJson,
+      importBackupJson,
+      openPartyModal,
+      changePartyModalCycle,
+      changePartyModalServer,
+      submitPartyModal,
+      togglePartyBossCheck,
+      togglePartyBossDiffBtn,
+      togglePartyMemberCheck,
+      togglePartyUserSelect,
+      selectPartyUserMember,
+      addPartyGuestMember,
+      removePartyGuestMember,
+      togglePartyCleared,
+      deleteParty,
+      renderParties,
+      selectUser,
+      openUserModal,
+      submitUserModal,
+      deleteUser,
+      openCharModal,
+      submitCharModal,
+      deleteChar,
+      toggleCharBossCleared,
+      toggleCharSoloCleared,
+      openCharBossModal,
+      saveCharBossModal,
+      renderUsers,
+      openAddBossMasterModal,
+      submitAddBossMaster,
+      openSyncPresetModal,
+      syncPresets,
+      confirmDelete,
+      closeModal,
+      renderBossMaster,
+      updateBossPrice,
+      deleteBossMaster,
+      moveBossOrder,
+      toggleBossSelection,
+      clearBossSelection,
+      handleBossDragStart,
+      handleBossDragOver,
+      handleBossDragLeave,
+      handleBossDragEnd,
+      handleBossDrop,
+      updateCharBossFilter,
+      toggleCharBossGroupDiff,
+      toggleCharBossReset,
+      changeCharBossGroupPartySize,
+      openSheetImportModal,
+      parseSheetImportData,
+      executeSheetImport
+    });
+
+    let renderTimer = null;
+    function scheduleRender() {
+      if (renderTimer) return;
+      renderTimer = requestAnimationFrame(() => {
+        renderTimer = null;
+        renderAll();
+      });
+    }
+
+    function renderAll() {
+      renderAppTitle();
+      const bp = document.getElementById('badge-parties');
+      const bu = document.getElementById('badge-users');
+      const bm = document.getElementById('badge-master');
+      if (bp) bp.textContent = state.parties.length;
+      if (bu) bu.textContent = state.users.length;
+      if (bm) bm.textContent = state.bossMaster.length;
+
+      // 現在開いているタブのみを描画して軽量化
+      if (state.activeTab === 'parties') renderParties();
+      else if (state.activeTab === 'users') renderUsers();
+      else if (state.activeTab === 'master') renderBossMaster();
+
+      refreshIcons();
+    }
+
+    async function initApp() {
+      // 1. まずローカルデータまたはプリセットで即座に画面を表示（高速起動）
+      const hasLocal = loadLocal();
+      if (!hasLocal || state.bossMaster.length === 0) {
+        state.bossMaster = DEFAULT_BOSS_MASTER.map(b => ({ ...b }));
+      }
+      mergeMissingPresets();
+      renderAll();
+      updateCountdowns();
+      setInterval(updateCountdowns, 1000);
+
+      // ローディングオーバーレイを即座に解除
+      const overlay = document.getElementById('loadingOverlay');
+      if (overlay) overlay.classList.add('hidden');
+
+      // 2. Firebase環境が利用可能な場合は裏側でクラウド同期を接続
+      try {
+        const firebaseConfig = {
+          apiKey: "AIzaSyCvevEHluCC9irHJtceugX3ZHgWaV2iFUc",
+          authDomain: "mogumogu-boss-sheet.firebaseapp.com",
+          projectId: "mogumogu-boss-sheet",
+          storageBucket: "mogumogu-boss-sheet.firebasestorage.app",
+          messagingSenderId: "66395600514",
+          appId: "1:66395600514:web:8e685150856405b4caa69b"
+        };
+        if (firebaseConfig && firebaseConfig.apiKey) {
+          state.appId = 'maple-boss-sheet';
+          const app = initializeApp(firebaseConfig);
+          const auth = getAuth(app);
+          state.db = getFirestore(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+
+          onAuthStateChanged(auth, (user) => {
+            if (!user) return;
+            state.useFirestore = true;
+            const syncBadge = document.getElementById('syncStatusBadge');
+            if (syncBadge) {
+              syncBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>クラウド同期中`;
+            }
+
+            ['bossMaster', 'users', 'characters', 'parties'].forEach(colName => {
+              const colRef = collection(state.db, 'artifacts', state.appId, 'public', 'data', colName);
+              onSnapshot(colRef, (snap) => {
+                const items = [];
+                snap.forEach(d => items.push({ ...d.data(), id: d.id }));
+                if (colName === 'bossMaster' && items.length === 0) return;
+                state[colName] = items;
+                if (colName === 'bossMaster') mergeMissingPresets();
+                saveLocal();
+                scheduleRender();
+              }, (err) => console.warn(`Snapshot error (${colName}):`, err));
+            });
+
+            const metaRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'settings', 'meta');
+            onSnapshot(metaRef, (snap) => {
+              if (snap.exists()) {
+                const d = snap.data();
+                if (d.appTitle) state.appTitle = d.appTitle;
+                if (d.adminPassword) state.adminPassword = d.adminPassword;
+                saveLocal();
+                renderAppTitle();
+              }
+            }, (err) => console.warn('Meta snapshot error:', err));
+          });
+        } else {
+          const syncBadge = document.getElementById('syncStatusBadge');
+          if (syncBadge) {
+            syncBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>ローカル保存モード`;
+          }
+        }
+      } catch (err) {
+        console.warn('Cloud sync skipped:', err);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
