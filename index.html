@@ -2458,13 +2458,32 @@
       };
       if (aliasMap[name]) name = aliasMap[name];
 
-      return state.bossMaster.find(b => {
-        if ((b.difficulty || '').toUpperCase() !== diff) return false;
+      const sameDiffBosses = state.bossMaster.filter(
+        b => (b.difficulty || '').toUpperCase() === diff
+      );
+
+      // 1. まず完全一致を優先して検索（「真・ヒルラ」が「ヒルラ」に誤認されるのを防ぐ）
+      const exactMatch = sameDiffBosses.find(b => {
         const gName = (b.groupName || '').trim();
         const sName = (b.shortName || '').trim();
         const fName = (b.name || '').trim();
-        return gName === name || sName === name || fName === name || gName.includes(name) || name.includes(gName);
+        return gName === name || sName === name || fName === name;
+      });
+      if (exactMatch) return exactMatch;
+
+      // 2. 完全一致がない場合のみ部分一致で検索
+      return sameDiffBosses.find(b => {
+        const gName = (b.groupName || '').trim();
+        return gName && (gName.includes(name) || name.includes(gName));
       }) || null;
+      
+      // return state.bossMaster.find(b => {
+      //   if ((b.difficulty || '').toUpperCase() !== diff) return false;
+      //   const gName = (b.groupName || '').trim();
+      //   const sName = (b.shortName || '').trim();
+      //   const fName = (b.name || '').trim();
+      //   return gName === name || sName === name || fName === name || gName.includes(name) || name.includes(gName);
+      // }) || null;
     }
 
     function openSheetImportModal() {
