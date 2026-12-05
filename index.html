@@ -759,7 +759,7 @@
         const boss = getBossById(entry.bossId);
         if (!boss) return;
         const split = getSplitPrice(boss, char.server || 'main', entry.partySize || 1);
-        const times = (boss.cycle === 'weekly' && !isSeasonBoss(boss) && entry.reset) ? 2 : 1;
+        const times = ((boss.cycle === 'weekly' || boss.cycle === 'monthly') && !isSeasonBoss(boss) && entry.reset) ? 2 : 1;
 
         for (let occ = 1; occ <= times; occ++) {
           const cleared = isBossCleared(char.cleared, boss, occ);
@@ -1850,7 +1850,10 @@
 
       const renderCharCard = (c) => {
         const st = calcCharacterStats(c);
-        const bosses = (c.bosses || []).map(e => ({ entry: e, boss: getBossById(e.bossId) })).filter(x => x.boss);
+        const bosses = (c.bosses || [])
+          .map(e => ({ entry: e, boss: getBossById(e.bossId) }))
+          .filter(x => x.boss)
+          .sort((a, b) => (a.boss.order ?? 999) - (b.boss.order ?? 999));
         const monthlyBosses = bosses.filter(x => x.boss.cycle === 'monthly');
         const seasonBosses = bosses.filter(x => isSeasonBoss(x.boss));
         const regularBosses = bosses.filter(x => x.boss.cycle !== 'monthly' && !isSeasonBoss(x.boss));
@@ -1858,7 +1861,7 @@
         const renderBossButtons = (list) => list.map(({ entry, boss }) => {
           const partySize = entry.partySize || 1;
           const split = getSplitPrice(boss, c.server || 'main', partySize);
-          const times = (boss.cycle === 'weekly' && !isSeasonBoss(boss) && entry.reset) ? 2 : 1;
+          const times = ((boss.cycle === 'weekly' || boss.cycle === 'monthly') && !isSeasonBoss(boss) && entry.reset) ? 2 : 1;
           let html = '';
           for (let occ = 1; occ <= times; occ++) {
             const cleared = isBossCleared(c.cleared, boss, occ);
@@ -2263,9 +2266,9 @@
         const b = getBossById(bossId);
         if (!b) return;
         const split = getSplitPrice(b, server, partySize);
-        const times = (b.cycle === 'weekly' && !isSeasonBoss(b) && resetSet.has(bossId)) ? 2 : 1;
+        const times = ((b.cycle === 'weekly' || b.cycle === 'monthly') && !isSeasonBoss(b) && resetSet.has(bossId)) ? 2 : 1;
         if (b.cycle === 'monthly') {
-          monthlyBossText = `${b.shortName || b.name} (${formatMeso(split)})`;
+          monthlyBossText = `${b.shortName || b.name}${times === 2 ? '×2' : ''} (${formatMeso(split * times)})`;
         } else if (b.cycle === 'weekly' && !isSeasonBoss(b)) {
           weeklyCount += times;
           weeklyMeso += split * times;
@@ -2320,9 +2323,9 @@
           group.items.sort((a, b) => (DIFF_ORDER[a.difficulty] || 99) - (DIFF_ORDER[b.difficulty] || 99));
           const selectedBoss = group.items.find(b => map.has(b.id)) || null;
           const currentPartySize = selectedBoss ? (map.get(selectedBoss.id) || 1) : 1;
-          const isWeeklyRegular = group.items[0]?.cycle === 'weekly' && !isSeasonBoss(group.items[0]);
+          const isResettable = (group.items[0]?.cycle === 'weekly' || group.items[0]?.cycle === 'monthly') && !isSeasonBoss(group.items[0]);
           const isResetOn = selectedBoss ? resetSet.has(selectedBoss.id) : false;
-          const times = (isWeeklyRegular && isResetOn) ? 2 : 1;
+          const times = (isResettable && isResetOn) ? 2 : 1;
           const splitMeso = selectedBoss ? getSplitPrice(selectedBoss, server, currentPartySize) * times : 0;
           const groupBossIds = group.items.map(b => b.id);
 
@@ -2348,9 +2351,9 @@
               </div>
               <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
                 <div class="flex items-center gap-1 flex-wrap">${diffButtons}</div>
-                ${isWeeklyRegular ? `
+                ${isResettable ? `
                   <button type="button" onclick="toggleCharBossReset('${selectedBoss ? selectedBoss.id : ''}')" ${selectedBoss ? '' : 'disabled'}
-                    title="週ボスリセット（2回表示）"
+                    title="ボスリセット（2回表示）"
                     class="px-2 py-1 rounded-lg border text-[11px] font-bold transition disabled:opacity-30 ${isResetOn ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200' : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'}">
                     リセット
                   </button>
@@ -2463,10 +2466,11 @@
       const bosses = [];
       modalCharBossState.map.forEach((partySize, bossId) => {
         const b = getBossById(bossId);
-        const reset = Boolean(b && b.cycle === 'weekly' && !isSeasonBoss(b) && modalCharBossState.resetSet.has(bossId));
+        const reset = Boolean(b && (b.cycle === 'weekly' || b.cycle === 'monthly') && !isSeasonBoss(b) && modalCharBossState.resetSet.has(bossId));
         if (b && b.cycle === 'weekly' && !isSeasonBoss(b)) weeklyCount += (reset ? 2 : 1);
         bosses.push({ bossId, partySize, reset });
       });
+      bosses.sort((a, b) => (getBossById(a.bossId)?.order ?? 999) - (getBossById(b.bossId)?.order ?? 999));
       if (weeklyCount > WEEKLY_BOSS_LIMIT) {
         showToast(`週ボスは最大${WEEKLY_BOSS_LIMIT}体までです`, 'error');
         return;
