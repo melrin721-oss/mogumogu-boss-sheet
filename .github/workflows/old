@@ -1,0 +1,183 @@
+name: Discord Calendar Reminder
+
+on:
+  schedule:
+    # 毎日 9:00 JST (0:00 UTC) に実行
+    - cron: '0 0 * * *'
+    # 毎日 19:00 JST (10:00 UTC) にも実行したい場合は下の行の # を外してください
+    # - cron: '0 10 * * *'
+  # GitHub画面から手動でテスト実行できるようにする
+  workflow_dispatch:
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Firestore schedules and send to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          node -e '
+          const PROJECT_ID = "mogumogu-boss-sheet";
+          const APP_ID = "maple-boss-sheet";
+          const API_KEY = "AIzaSyCvevEHluCC9irHJtceugX3ZHgWaV2iFUc";
+          const WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL;
+
+          if (!WEBHOOK_URL) {
+            console.error("DISCORD_WEBHOOK_URL が設定されていません");
+            process.exit(1);
+          }
+
+          // 今日の JST 日付 (YYYY-MM-DD) と表示用 (YYYY年MM月DD日(曜)) を取得
+          const now = new Date();
+          const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+          const today = jst.toISOString().slice(0, 10);
+          const dow = jst.getUTCDay(); // 0=日, 3=水, 4=木
+          const dows = ["日", "月", "火", "水", "木", "金", "土"];
+          const todayLabel = `${jst.getUTCFullYear()}年${jst.getUTCMonth() + 1}月${jst.getUTCDate()}日(${dows[dow]})`;
+          const tomorrowJst = new Date(jst.getTime() + 24 * 60 * 60 * 1000);
+          const isLastDayOfMonth = tomorrowJst.getUTCDate() === 1;
+          console.log("実行日 (JST):", todayLabel);
+
+          // 配列からランダムに1つ選ぶヘルパー
+          const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+          // カレンダー予定のメモに添えるオルカ風の汎用セリフ
+          const memoComments = [
+            "ちゃんと確認しておきなさいよね。",
+            "忘れたら知らないんだからね！",
+            "私がわざわざ教えてあげてるんだから、しっかりやりなさいよ。",
+            "これ、大事だから頭に入れときなさいよね。",
+            "オルカがチェックしてるんだからね、忘れないでよ！"
+          ];
+
+          // Firebase 匿名ログインで ID トークンを取得
+          async function signInAnonymously() {
+            const url = `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${API_KEY}`;
+            const res = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ returnSecureToken: true })
+            });
+            if (!res.ok) {
+              console.error("匿名ログインエラー:", res.status, await res.text());
+              process.exit(1);
+            }
+            const data = await res.json();
+            return data.idToken;
+          }
+
+          // Firestore REST API から schedules と users を取得
+          async function fetchCollection(col, idToken) {
+            const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/artifacts/${APP_ID}/public/data/${col}?pageSize=300`;
+            const res = await fetch(url, {
+              headers: { Authorization: `Bearer ${idToken}` }
+            });
+            if (!res.ok) {
+              console.error(`Firestore取得エラー (${col}):`, res.status, await res.text());
+              return [];
+            }
+            const data = await res.json();
+            const docs = (data.documents || []).map(doc => {
+              const fields = doc.fields || {};
+              const obj = { id: doc.name.split("/").pop() };
+              for (const [k, v] of Object.entries(fields)) {
+                obj[k] = v.stringValue ?? v.booleanValue ?? v.integerValue ?? v.doubleValue ?? "";
+              }
+              return obj;
+            });
+            console.log(`取得件数 (${col}): ${docs.length}件`);
+            return docs;
+          }
+
+          async function main() {
+            const idToken = await signInAnonymously();
+            const [schedules, users] = await Promise.all([
+              fetchCollection("schedules", idToken),
+              fetchCollection("users", idToken)
+            ]);
+
+            const notifyOn = schedules.filter(s => s.notifyDiscord === true || s.notifyDiscord === "true");
+            console.log(`notifyDiscord=ON の予定: ${notifyOn.length}件`);
+
+            const userMap = new Map(users.map(u => [u.id, u.name || "不明"]));
+
+            // 今日が対象日かつ notifyDiscord === true の予定を抽出
+            const targets = schedules.filter(s => {
+              if (s.notifyDiscord !== true && s.notifyDiscord !== "true") return false;
+              const start = s.startDate || "";
+              const end = s.endDate || start;
+              return start && today >= start && today <= end;
+            });
+
+            const lines = targets.map(s => {
+              const timeStr = s.allDay
+                ? "終日"
+                : ([s.startTime, s.endTime].filter(Boolean).join("〜") || "時間指定");
+              const title = s.type === "ng"
+                ? `🚫 NG: ${userMap.get(s.userId) || "メンバー"}`
+                : `📌 ${s.title || "イベント"}`;
+              const orcaLine = pick(memoComments);
+              const memo = s.memo
+                ? `\n   └ ${s.memo} / ${orcaLine}`
+                : `\n   └ ${orcaLine}`;
+              return `• **${title}** (${timeStr})${memo}`;
+            });
+
+            // 毎月末日（月ボスリセット前日）の自動リマインド
+            if (isLastDayOfMonth) {
+              lines.unshift(
+                `• **🌙 月ボスリセット前日**\n   └ 今日で今月も終わりよ！暗黒の魔法使いの討伐や結晶の売り忘れ、それとメイプレージの交換忘れもないかちゃんと確認しなさいよね！`
+              );
+            }
+
+            // 毎週水曜日（週ボスリセット前日）の自動リマインド
+            if (dow === 3) {
+              lines.unshift(
+                `• **⏰ 週ボスリセット前日**\n   └ 明日は木曜よ！週ボスやエピックダンジョンの消化忘れはない？結晶の売り忘れも気をつけなさいよね。`
+              );
+            }
+
+            if (lines.length === 0) {
+              console.log(`${todayLabel}: 通知対象の予定はありません`);
+              return;
+            }
+
+            // オルカ風のランダム冒頭セリフ（「オルカ」と「私」を使い分け）
+            const openings = [
+              `**オルカよ。**\n今日は ${todayLabel} ね。あんたたちの予定、ちゃんと確認しておきなさいよね！`,
+              `**ねえ、起きてる？オルカだけど。**\n${todayLabel} の予定を私が教えてあげるんだから、感謝しなさいよね！`,
+              `**もう、忘れるところだったでしょ？**\n今日 (${todayLabel}) の予定、私がわざわざまとめてあげたんだからね。`,
+              `**ふぅん、今日は ${todayLabel} ね。**\n暇じゃないけど、特別にオルカがリマインドしてあげる。感謝しなさい！`,
+              `**ちょっと！ぼーっとしないでよ。**\n今日 (${todayLabel}) の予定、私がちゃんと覚えててあげたんだからね！`
+            ];
+
+            // オルカ風のランダム締めセリフ（「オルカ」と「私」を使い分け）
+            const closings = [
+              `……別に、あんたたちのこと心配してるわけじゃないんだからね。忘れないでよ！`,
+              `遅刻したり忘れたりしたら、私が許さないんだからね！`,
+              `ちゃんとこなせたら、少しだけ褒めてあげてもいいけど……まあ頑張りなさいよね。`,
+              `これで忘れたとか言ったら、オルカがうさぎの人形ぶつけるからね！`,
+              `ふふん、私に感謝しながらちゃんと準備しておきなさいよ！`
+            ];
+
+            const content = `${pick(openings)}\n\n${lines.join("\n")}\n\n${pick(closings)}`;
+
+            const res = await fetch(WEBHOOK_URL, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ content })
+            });
+
+            if (!res.ok) {
+              console.error("Discord送信エラー:", res.status, await res.text());
+              process.exit(1);
+            }
+            console.log(`送信完了: ${lines.length}件`);
+          }
+
+          main().catch(err => {
+            console.error(err);
+            process.exit(1);
+          });
+          '
