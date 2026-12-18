@@ -1,0 +1,102 @@
+name: Discord Calendar Reminder
+
+on:
+  schedule:
+    # 毎日 9:00 JST (0:00 UTC) に実行
+    - cron: '0 0 * * *'
+    # 毎日 19:00 JST (10:00 UTC) にも実行したい場合は下の行の # を外してください
+    # - cron: '0 10 * * *'
+  # GitHub画面から手動でテスト実行できるようにする
+  workflow_dispatch:
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Firestore schedules and send to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          node -e '
+          const PROJECT_ID = "mogumogu-boss-sheet";
+          const APP_ID = "maple-boss-sheet";
+          const WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL;
+
+          if (!WEBHOOK_URL) {
+            console.error("DISCORD_WEBHOOK_URL が設定されていません");
+            process.exit(1);
+          }
+
+          // 今日の JST 日付 (YYYY-MM-DD) を取得
+          const now = new Date();
+          const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+          const today = jst.toISOString().slice(0, 10);
+
+          // Firestore REST API から schedules と users を取得
+          async function fetchCollection(col) {
+            const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/artifacts/${APP_ID}/public/data/${col}?pageSize=300`;
+            const res = await fetch(url);
+            if (!res.ok) return [];
+            const data = await res.json();
+            return (data.documents || []).map(doc => {
+              const fields = doc.fields || {};
+              const obj = { id: doc.name.split("/").pop() };
+              for (const [k, v] of Object.entries(fields)) {
+                obj[k] = v.stringValue ?? v.booleanValue ?? v.integerValue ?? v.doubleValue ?? "";
+              }
+              return obj;
+            });
+          }
+
+          async function main() {
+            const [schedules, users] = await Promise.all([
+              fetchCollection("schedules"),
+              fetchCollection("users")
+            ]);
+
+            const userMap = new Map(users.map(u => [u.id, u.name || "不明"]));
+
+            // 今日が対象日かつ notifyDiscord === true の予定を抽出
+            const targets = schedules.filter(s => {
+              if (!s.notifyDiscord) return false;
+              const start = s.startDate || "";
+              const end = s.endDate || start;
+              return start && today >= start && today <= end;
+            });
+
+            if (targets.length === 0) {
+              console.log(`${today}: 通知対象の予定はありません`);
+              return;
+            }
+
+            const lines = targets.map(s => {
+              const timeStr = s.allDay
+                ? "終日"
+                : ([s.startTime, s.endTime].filter(Boolean).join("〜") || "時間指定");
+              const title = s.type === "ng"
+                ? `🚫 NG: ${userMap.get(s.userId) || "メンバー"}`
+                : `📌 ${s.title || "イベント"}`;
+              const memo = s.memo ? `\n   └ ${s.memo}` : "";
+              return `• **${title}** (${timeStr})${memo}`;
+            });
+
+            const content = `📅 **本日のリマインド (${today})**\n\n${lines.join("\n")}`;
+
+            const res = await fetch(WEBHOOK_URL, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ content })
+            });
+
+            if (!res.ok) {
+              console.error("Discord送信エラー:", res.status, await res.text());
+              process.exit(1);
+            }
+            console.log(`送信完了: ${targets.length}件`);
+          }
+
+          main().catch(err => {
+            console.error(err);
+            process.exit(1);
+          });
+          '
