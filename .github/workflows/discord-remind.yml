@@ -28,11 +28,19 @@ jobs:
             process.exit(1);
           }
 
-          // 今日の JST 日付 (YYYY-MM-DD) を取得
+          // 今日の JST 日付 (YYYY-MM-DD) と表示用 (YYYY年MM月DD日(曜)) を取得
           const now = new Date();
           const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
           const today = jst.toISOString().slice(0, 10);
-          console.log("実行日 (JST):", today);
+          const dow = jst.getUTCDay(); // 0=日, 3=水, 4=木
+          const dows = ["日", "月", "火", "水", "木", "金", "土"];
+          const todayLabel = `${jst.getUTCFullYear()}年${jst.getUTCMonth() + 1}月${jst.getUTCDate()}日(${dows[dow]})`;
+          const tomorrowJst = new Date(jst.getTime() + 24 * 60 * 60 * 1000);
+          const isLastDayOfMonth = tomorrowJst.getUTCDate() === 1;
+          console.log("実行日 (JST):", todayLabel);
+
+          // 配列からランダムに1つ選ぶヘルパー
+          const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
           // Firebase 匿名ログインで ID トークンを取得
           async function signInAnonymously() {
@@ -82,9 +90,6 @@ jobs:
 
             const notifyOn = schedules.filter(s => s.notifyDiscord === true || s.notifyDiscord === "true");
             console.log(`notifyDiscord=ON の予定: ${notifyOn.length}件`);
-            notifyOn.forEach(s => {
-              console.log(` - id=${s.id}, title=${s.title}, start=${s.startDate}, end=${s.endDate}, notify=${s.notifyDiscord}`);
-            });
 
             const userMap = new Map(users.map(u => [u.id, u.name || "不明"]));
 
@@ -95,11 +100,6 @@ jobs:
               const end = s.endDate || start;
               return start && today >= start && today <= end;
             });
-
-            if (targets.length === 0) {
-              console.log(`${today}: 通知対象の予定はありません`);
-              return;
-            }
 
             const lines = targets.map(s => {
               const timeStr = s.allDay
@@ -112,7 +112,44 @@ jobs:
               return `• **${title}** (${timeStr})${memo}`;
             });
 
-            const content = `📅 **本日のリマインド (${today})**\n\n${lines.join("\n")}`;
+            // 毎月末日（月ボスリセット前日）の自動リマインド
+            if (isLastDayOfMonth) {
+              lines.unshift(
+                `• **🌙 月ボスリセット前日**\n   └ 今日で今月も終わりよ！暗黒の魔法使いの討伐や結晶の売り忘れ、それとメイプレージの交換忘れもないかちゃんと確認しなさいよね！`
+              );
+            }
+
+            // 毎週水曜日（週ボスリセット前日）の自動リマインド
+            if (dow === 3) {
+              lines.unshift(
+                `• **⏰ 週ボスリセット前日**\n   └ 明日は木曜よ！週ボスやエピックダンジョンの消化忘れはない？結晶の売り忘れも気をつけなさいよね。`
+              );
+            }
+
+            if (lines.length === 0) {
+              console.log(`${todayLabel}: 通知対象の予定はありません`);
+              return;
+            }
+
+            // オルカ風のランダム冒頭セリフ（「オルカ」と「私」を使い分け）
+            const openings = [
+              `**オルカよ。**\n今日は ${todayLabel} ね。あんたたちの予定、ちゃんと確認しておきなさいよね！`,
+              `**ねえ、起きてる？オルカだけど。**\n${todayLabel} の予定を私が教えてあげるんだから、感謝しなさいよね！`,
+              `**もう、忘れるところだったでしょ？**\n今日 (${todayLabel}) の予定、私がわざわざまとめてあげたんだからね。`,
+              `**ふぅん、今日は ${todayLabel} ね。**\n暇じゃないけど、特別にオルカがリマインドしてあげる。感謝しなさい！`,
+              `**ちょっと！ぼーっとしないでよ。**\n今日 (${todayLabel}) の予定、私がちゃんと覚えててあげたんだからね！`
+            ];
+
+            // オルカ風のランダム締めセリフ（「オルカ」と「私」を使い分け）
+            const closings = [
+              `……別に、あんたたちのこと心配してるわけじゃないんだからね。忘れないでよ！`,
+              `遅刻したり忘れたりしたら、私が許さないんだからね！`,
+              `ちゃんとこなせたら、少しだけ褒めてあげてもいいけど……まあ頑張りなさいよね。`,
+              `これで忘れたとか言ったら、オルカがうさぎの人形ぶつけるからね！`,
+              `ふふん、私に感謝しながらちゃんと準備しておきなさいよ！`
+            ];
+
+            const content = `${pick(openings)}\n\n${lines.join("\n")}\n\n${pick(closings)}`;
 
             const res = await fetch(WEBHOOK_URL, {
               method: "POST",
@@ -124,7 +161,7 @@ jobs:
               console.error("Discord送信エラー:", res.status, await res.text());
               process.exit(1);
             }
-            console.log(`送信完了: ${targets.length}件`);
+            console.log(`送信完了: ${lines.length}件`);
           }
 
           main().catch(err => {
