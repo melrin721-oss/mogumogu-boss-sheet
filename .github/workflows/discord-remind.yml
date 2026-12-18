@@ -31,14 +31,18 @@ jobs:
           const now = new Date();
           const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
           const today = jst.toISOString().slice(0, 10);
+          console.log("実行日 (JST):", today);
 
           // Firestore REST API から schedules と users を取得
           async function fetchCollection(col) {
             const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/artifacts/${APP_ID}/public/data/${col}?pageSize=300`;
             const res = await fetch(url);
-            if (!res.ok) return [];
+            if (!res.ok) {
+              console.error(`Firestore取得エラー (${col}):`, res.status, await res.text());
+              return [];
+            }
             const data = await res.json();
-            return (data.documents || []).map(doc => {
+            const docs = (data.documents || []).map(doc => {
               const fields = doc.fields || {};
               const obj = { id: doc.name.split("/").pop() };
               for (const [k, v] of Object.entries(fields)) {
@@ -46,6 +50,8 @@ jobs:
               }
               return obj;
             });
+            console.log(`取得件数 (${col}): ${docs.length}件`);
+            return docs;
           }
 
           async function main() {
@@ -54,11 +60,17 @@ jobs:
               fetchCollection("users")
             ]);
 
+            const notifyOn = schedules.filter(s => s.notifyDiscord === true || s.notifyDiscord === "true");
+            console.log(`notifyDiscord=ON の予定: ${notifyOn.length}件`);
+            notifyOn.forEach(s => {
+              console.log(` - id=${s.id}, title=${s.title}, start=${s.startDate}, end=${s.endDate}, notify=${s.notifyDiscord}`);
+            });
+
             const userMap = new Map(users.map(u => [u.id, u.name || "不明"]));
 
             // 今日が対象日かつ notifyDiscord === true の予定を抽出
             const targets = schedules.filter(s => {
-              if (!s.notifyDiscord) return false;
+              if (s.notifyDiscord !== true && s.notifyDiscord !== "true") return false;
               const start = s.startDate || "";
               const end = s.endDate || start;
               return start && today >= start && today <= end;
