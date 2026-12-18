@@ -42,6 +42,15 @@ jobs:
           // 配列からランダムに1つ選ぶヘルパー
           const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
+          // カレンダー予定のメモに添えるオルカ風の汎用セリフ
+          const memoComments = [
+            "ちゃんと確認しておきなさいよね。",
+            "忘れたら知らないんだからね！",
+            "私がわざわざ教えてあげてるんだから、しっかりやりなさいよ。",
+            "これ、大事だから頭に入れときなさいよね。",
+            "オルカがチェックしてるんだからね、忘れないでよ！"
+          ];
+
           // Firebase 匿名ログインで ID トークンを取得
           async function signInAnonymously() {
             const url = `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${API_KEY}`;
@@ -108,7 +117,10 @@ jobs:
               const title = s.type === "ng"
                 ? `🚫 NG: ${userMap.get(s.userId) || "メンバー"}`
                 : `📌 ${s.title || "イベント"}`;
-              const memo = s.memo ? `\n   └ ${s.memo}` : "";
+              const orcaLine = pick(memoComments);
+              const memo = s.memo
+                ? `\n   └ ${s.memo} / ${orcaLine}`
+                : `\n   └ ${orcaLine}`;
               return `• **${title}** (${timeStr})${memo}`;
             });
 
