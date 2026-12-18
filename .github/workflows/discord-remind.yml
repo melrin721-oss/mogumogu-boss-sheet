@@ -20,6 +20,7 @@ jobs:
           node -e '
           const PROJECT_ID = "mogumogu-boss-sheet";
           const APP_ID = "maple-boss-sheet";
+          const API_KEY = "AIzaSyCvevEHluCC9irHJtceugX3ZHgWaV2iFUc";
           const WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL;
 
           if (!WEBHOOK_URL) {
@@ -33,10 +34,28 @@ jobs:
           const today = jst.toISOString().slice(0, 10);
           console.log("実行日 (JST):", today);
 
+          // Firebase 匿名ログインで ID トークンを取得
+          async function signInAnonymously() {
+            const url = `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${API_KEY}`;
+            const res = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ returnSecureToken: true })
+            });
+            if (!res.ok) {
+              console.error("匿名ログインエラー:", res.status, await res.text());
+              process.exit(1);
+            }
+            const data = await res.json();
+            return data.idToken;
+          }
+
           // Firestore REST API から schedules と users を取得
-          async function fetchCollection(col) {
+          async function fetchCollection(col, idToken) {
             const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/artifacts/${APP_ID}/public/data/${col}?pageSize=300`;
-            const res = await fetch(url);
+            const res = await fetch(url, {
+              headers: { Authorization: `Bearer ${idToken}` }
+            });
             if (!res.ok) {
               console.error(`Firestore取得エラー (${col}):`, res.status, await res.text());
               return [];
@@ -55,9 +74,10 @@ jobs:
           }
 
           async function main() {
+            const idToken = await signInAnonymously();
             const [schedules, users] = await Promise.all([
-              fetchCollection("schedules"),
-              fetchCollection("users")
+              fetchCollection("schedules", idToken),
+              fetchCollection("users", idToken)
             ]);
 
             const notifyOn = schedules.filter(s => s.notifyDiscord === true || s.notifyDiscord === "true");
