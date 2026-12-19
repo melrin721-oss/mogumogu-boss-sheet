@@ -1,0 +1,21 @@
+{
+"name": "もぐもぐ団 ボス管理シート",
+"short_name": "もぐもぐ団",
+"start_url": "./index.html",
+"scope": "./",
+"display": "standalone",
+"background_color": "#020617",
+"theme_color": "#020617",
+"icons": [
+{
+"src": "./mogumoguicon.png",
+"sizes": "192x192",
+"type": "image/png"
+},
+{
+"src": "./mogumoguicon.png",
+"sizes": "512x512",
+"type": "image/png"
+}
+]
+}
