@@ -2,8 +2,8 @@ name: Discord Calendar Reminder
 
 on:
   schedule:
-    # 毎日 9:00 JST (0:00 UTC) に実行
-    - cron: '0 0 * * *'
+    # 毎日 8:53 JST (0:00 UTC) に実行
+    - cron: '53 23 * * *'
     # 毎日 19:00 JST (10:00 UTC) にも実行したい場合は下の行の # を外してください
     # - cron: '0 10 * * *'
   # GitHub画面から手動でテスト実行できるようにする
